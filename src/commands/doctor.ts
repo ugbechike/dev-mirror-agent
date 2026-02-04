@@ -1,0 +1,105 @@
+/**
+ * Doctor command implementation.
+ *
+ * Feature:
+ * Runs health checks to validate the DevMirror Agent setup.
+ *
+ * Checks:
+ * - SQLite database is writable
+ * - OpenAI API key is configured
+ * - Git is available in PATH
+ *
+ * Notes:
+ * - Provides actionable error messages
+ * - Never prints full API keys
+ */
+
+import { Command } from 'commander';
+import { existsSync } from 'fs';
+import { execSync } from 'child_process';
+import { runMigrations } from '../db/migrations.js';
+import { getDatabasePath } from '../db/sqlite.js';
+import { getOpenAiApiKey } from '../db/settings-store.js';
+import { maskApiKey, isValidApiKeyFormat } from '../core/key-masker.js';
+
+/**
+ * Creates the doctor command.
+ *
+ * Feature:
+ * Registers the doctor command for system health checks.
+ *
+ * Returns:
+ * - configured Command instance
+ */
+export const createDoctorCommand = (): Command => {
+  const doctor = new Command('doctor');
+  doctor.description('Run health checks and validate setup');
+
+  doctor.action(() => {
+    console.log('\n=== DevMirror Agent Health Check ===\n');
+
+    let hasErrors = false;
+
+    // Check 1: Database
+    try {
+      runMigrations();
+      const dbPath = getDatabasePath();
+      if (existsSync(dbPath)) {
+        console.log('✓ Database: OK');
+        console.log(`  Location: ${dbPath}`);
+      } else {
+        console.log('✗ Database: Not found (will be created on first use)');
+      }
+    } catch (error) {
+      console.log('✗ Database: ERROR');
+      console.log(`  ${error instanceof Error ? error.message : String(error)}`);
+      hasErrors = true;
+    }
+
+    // Check 2: OpenAI API Key
+    const apiKey = getOpenAiApiKey();
+    if (apiKey) {
+      const source = process.env.OPENAI_API_KEY ? 'environment' : 'config';
+      const isValid = isValidApiKeyFormat(apiKey);
+      
+      if (isValid) {
+        console.log('✓ OpenAI API Key: Configured');
+        console.log(`  Source: ${source}`);
+        console.log(`  Key: ${maskApiKey(apiKey)}`);
+      } else {
+        console.log('⚠ OpenAI API Key: Configured but format looks invalid');
+        console.log(`  Source: ${source}`);
+        console.log(`  Key: ${maskApiKey(apiKey)}`);
+        console.log('  Note: Key format doesn\'t match expected pattern (sk-...)');
+      }
+    } else {
+      console.log('✗ OpenAI API Key: Not configured');
+      console.log('\n  To set your API key:');
+      console.log('    Option 1: export OPENAI_API_KEY=sk-your-key-here');
+      console.log('    Option 2: devmirror config set openai_api_key sk-your-key-here');
+      console.log('\n  Get your API key from: https://platform.openai.com/api-keys');
+      hasErrors = true;
+    }
+
+    // Check 3: Git availability
+    try {
+      execSync('git --version', { stdio: 'pipe' });
+      console.log('✓ Git: Available');
+    } catch (error) {
+      console.log('✗ Git: Not found in PATH');
+      console.log('  DevMirror requires git to be installed and available.');
+      hasErrors = true;
+    }
+
+    // Summary
+    console.log('');
+    if (hasErrors) {
+      console.log('⚠ Some checks failed. Please fix the issues above.\n');
+      process.exit(1);
+    } else {
+      console.log('✓ All checks passed! DevMirror Agent is ready to use.\n');
+    }
+  });
+
+  return doctor;
+};
