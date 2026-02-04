@@ -134,7 +134,7 @@ export const getStagedDiff = (repoPath: string): string => {
 export const getTodayCommits = (repoPath: string): GitCommit[] => {
   const output = execGit(
     repoPath,
-    'log --since=midnight --pretty=format:%H|%s|%an|%ai'
+    'log --since=midnight --pretty=format:"%H|%s|%an|%ai"'
   );
 
   if (!output) {

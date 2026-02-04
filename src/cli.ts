@@ -19,6 +19,8 @@ import { createConfigCommand } from './commands/config.js';
 import { createDoctorCommand } from './commands/doctor.js';
 import { createInitCommand } from './commands/init.js';
 import { createSummarizeTodayCommand } from './commands/summarize-today.js';
+import { createNoteCommand } from './commands/note.js';
+import { createExportCommand } from './commands/export.js';
 
 // Load environment variables
 dotenv.config();
@@ -40,8 +42,10 @@ program.addCommand(createInitCommand());
 // Phase 3 commands
 program.addCommand(createSummarizeTodayCommand());
 
-// Commands to be added in subsequent phases:
-// Phase 4: note
-// Phase 6: export
+// Phase 4 commands
+program.addCommand(createNoteCommand());
+
+// Phase 6 commands
+program.addCommand(createExportCommand());
 
 program.parse(process.argv);

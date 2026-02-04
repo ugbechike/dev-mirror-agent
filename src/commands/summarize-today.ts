@@ -14,7 +14,28 @@ import { Command } from 'commander';
 import { resolve } from 'path';
 import { runMigrations } from '../db/migrations.js';
 import { getRepoByPath } from '../db/repo-store.js';
+import { getNotesByDate } from '../db/note-store.js';
+import { createSummary } from '../db/summary-store.js';
 import { collectGitSignals } from '../core/git-reader.js';
+import { summarize as generateDailySummary } from '../core/summarizer.js';
+import { getSetting } from '../db/settings-store.js';
+
+/**
+ * Gets today's date in YYYY-MM-DD format.
+ *
+ * Feature:
+ * Returns the current date in the format used by the database.
+ *
+ * Returns:
+ * - date string in YYYY-MM-DD format
+ */
+const getTodayDate = (): string => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
 
 /**
  * Creates the summarize today command.
@@ -65,6 +86,10 @@ export const createSummarizeTodayCommand = (): Command => {
       // Collect git signals
       const signals = collectGitSignals(repoPath);
 
+      // Collect notes
+      const todayDate = getTodayDate();
+      const notes = getNotesByDate(repo.id, todayDate);
+
       // Display collected signals
       console.log('=== Git Signals ===\n');
       console.log(`Branch: ${signals.branch}`);
@@ -91,9 +116,19 @@ export const createSummarizeTodayCommand = (): Command => {
 
       console.log(`\nDiff size: ${totalDiffSize.toFixed(2)} KB`);
 
+      // Display notes
+      if (notes.length > 0) {
+        console.log(`\nNotes (${notes.length}):`);
+        notes.forEach((note, index) => {
+          console.log(`  ${index + 1}. ${note.note_text}`);
+        });
+      } else {
+        console.log('\nNotes: none');
+      }
+
       // Determine mode
       const diffModeEnabled = repo.diff_mode === 1 && !options.safeMode;
-      console.log(`Mode: ${diffModeEnabled ? 'diff' : 'safe'}`);
+      console.log(`\nMode: ${diffModeEnabled ? 'diff' : 'safe'}`);
 
       if (options.dryRun) {
         console.log('\n--dry-run: Skipping LLM call\n');
@@ -119,9 +154,45 @@ export const createSummarizeTodayCommand = (): Command => {
         return;
       }
 
-      // TODO: Phase 5 will implement actual LLM summarization
-      console.log('\n⚠ LLM summarization not yet implemented (Phase 5)');
-      console.log('Use --dry-run to see what signals would be collected.\n');
+      // Generate summary
+      try {
+        console.log('');
+        
+        const maxDiffKb = parseInt(options.maxDiffKb, 10);
+        const model = getSetting('model') || undefined;
+
+        const result = await generateDailySummary({
+          label: repo.label,
+          date: todayDate,
+          signals,
+          notes,
+          diffMode: diffModeEnabled,
+          maxDiffKb,
+          format: options.format as 'md' | 'slack' | 'json',
+          model,
+        });
+
+        console.log('\n=== Summary ===\n');
+        console.log(result.summary);
+        console.log('');
+
+        // Save summary unless preview mode
+        if (!options.preview) {
+          createSummary(
+            repo.id,
+            todayDate,
+            options.format as 'md' | 'slack' | 'json',
+            result.summary,
+            result.metadata
+          );
+          console.log('✓ Summary saved\n');
+        } else {
+          console.log('(Preview mode - not saved)\n');
+        }
+      } catch (error) {
+        console.error(`\nError generating summary: ${error instanceof Error ? error.message : String(error)}\n`);
+        process.exit(1);
+      }
     });
 
   return summarize;
