@@ -66,6 +66,26 @@ const isGitRepo = (repoPath: string): boolean => {
 };
 
 /**
+ * Shows API key setup instructions.
+ *
+ * Feature:
+ * Displays clear instructions for setting up the OpenAI API key.
+ *
+ * Notes:
+ * - Called when user declines to set up key during init
+ * - Provides both environment variable and config command options
+ */
+const showApiKeyInstructions = (): void => {
+  console.log('To set up your API key later:\n');
+  console.log('  Option 1: Environment variable');
+  console.log('    export OPENAI_API_KEY=sk-your-key-here\n');
+  console.log('  Option 2: Config command');
+  console.log('    devmirror config set openai_api_key sk-your-key-here\n');
+  console.log('  Get your API key from: https://platform.openai.com/api-keys\n');
+  console.log('Run "devmirror doctor" to verify your setup.\n');
+};
+
+/**
  * Creates the init command.
  *
  * Feature:
@@ -87,8 +107,6 @@ export const createInitCommand = (): Command => {
       throw new Error('diff-mode must be "true" or "false"');
     })
     .action(async (options: { repo?: string; label?: string; diffMode?: boolean }) => {
-      runMigrations();
-
       // Determine repo path
       const repoPath = resolve(options.repo || process.cwd());
 
@@ -99,7 +117,28 @@ export const createInitCommand = (): Command => {
         process.exit(1);
       }
 
-      // Check if already registered
+      // Check if .devmirror/ directory already exists
+      const devmirrorPath = join(repoPath, '.devmirror');
+      
+      if (existsSync(devmirrorPath)) {
+        console.log('\n⚠ This project is already initialized (.devmirror/ exists)');
+        const answer = await prompt('Reinitialize? This will clear existing config [y/N]: ');
+        
+        if (answer.toLowerCase() === 'y' || answer.toLowerCase() === 'yes') {
+          // Remove existing .devmirror directory
+          const fs = await import('fs/promises');
+          await fs.rm(devmirrorPath, { recursive: true, force: true });
+          console.log('✓ Cleared existing configuration\n');
+        } else {
+          console.log('Init cancelled.\n');
+          process.exit(0);
+        }
+      }
+
+      // Run migrations to create fresh database
+      runMigrations();
+
+      // Check if already registered (after potential reinit)
       const existing = getRepoByPath(repoPath);
       if (existing) {
         console.log(`\n⚠ Repository already registered at ${repoPath}`);
@@ -142,6 +181,36 @@ export const createInitCommand = (): Command => {
           console.log('Privacy: Diff mode enabled');
           console.log('  Raw diffs will be sent to the LLM for higher quality summaries.');
           console.log('  You can override with --safe-mode flag when running summarize.\n');
+        }
+
+        // Check for API key
+        const { getOpenAiApiKey, setSetting } = await import('../db/settings-store.js');
+        const { maskApiKey } = await import('../core/key-masker.js');
+
+        const apiKey = getOpenAiApiKey();
+
+        if (!apiKey) {
+          console.log('⚠ OpenAI API Key Not Configured\n');
+          console.log('You need an API key to generate summaries.\n');
+          
+          const shouldSetup = await prompt('Would you like to set up your API key now? [Y/n]: ');
+          
+          if (shouldSetup.toLowerCase() !== 'n') {
+            const keyInput = await prompt('Enter your OpenAI API key: ');
+            
+            if (keyInput && keyInput.trim().length >= 20) {
+              setSetting('openai_api_key', keyInput.trim());
+              console.log(`\n✓ API key saved: ${maskApiKey(keyInput.trim())}\n`);
+            } else {
+              console.log('\n⚠ API key not saved (invalid format)\n');
+              showApiKeyInstructions();
+            }
+          } else {
+            showApiKeyInstructions();
+          }
+        } else {
+          const source = process.env.OPENAI_API_KEY ? 'environment' : 'project config';
+          console.log(`✓ OpenAI API Key: ${maskApiKey(apiKey)} (from ${source})\n`);
         }
       } catch (error) {
         console.error(`\nError: ${error instanceof Error ? error.message : String(error)}\n`);

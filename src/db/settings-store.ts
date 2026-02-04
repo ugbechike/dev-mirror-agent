@@ -12,6 +12,7 @@
 
 import { getDatabase } from './sqlite.js';
 import { settingSchema, type Setting, type SettingKey } from '../types/zod-schemas.js';
+import { isTestKey } from '../core/key-validator.js';
 
 /**
  * Gets a setting value by key.
@@ -114,14 +115,35 @@ export const deleteSetting = (key: SettingKey): void => {
  * - Checks OPENAI_API_KEY environment variable first
  * - Falls back to settings table
  * - Returns null if not found in either location
+ * - Throws error if test/dummy key detected
  */
 export const getOpenAiApiKey = (): string | null => {
   // Check environment variable first
   const envKey = process.env.OPENAI_API_KEY;
   if (envKey && envKey.trim().length > 0) {
-    return envKey.trim();
+    const trimmedKey = envKey.trim();
+    
+    if (isTestKey(trimmedKey)) {
+      throw new Error(
+        'Test/dummy API key detected in environment variable.\n' +
+        'Please use a real OpenAI API key.\n' +
+        'Get your key from: https://platform.openai.com/api-keys'
+      );
+    }
+    
+    return trimmedKey;
   }
 
   // Fall back to settings table
-  return getSetting('openai_api_key');
+  const configKey = getSetting('openai_api_key');
+  
+  if (configKey && isTestKey(configKey)) {
+    throw new Error(
+      'Test/dummy API key detected in project config.\n' +
+      'Please use a real OpenAI API key.\n' +
+      'Run: devmirror config set openai_api_key sk-your-real-key-here'
+    );
+  }
+  
+  return configKey;
 };

@@ -1,6 +1,6 @@
 {
   "name": "devmirror",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Local-first CLI tool for generating daily work summaries from git signals",
   "main": "dist/cli.js",
   "bin": {

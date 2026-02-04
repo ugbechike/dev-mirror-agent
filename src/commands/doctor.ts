@@ -17,6 +17,7 @@
 import { Command } from 'commander';
 import { existsSync } from 'fs';
 import { execSync } from 'child_process';
+import { join } from 'path';
 import { runMigrations } from '../db/migrations.js';
 import { getDatabasePath } from '../db/sqlite.js';
 import { getOpenAiApiKey } from '../db/settings-store.js';
@@ -40,6 +41,17 @@ export const createDoctorCommand = (): Command => {
 
     let hasErrors = false;
 
+    // Check 0: Project initialized?
+    const devmirrorPath = join(process.cwd(), '.devmirror');
+    if (!existsSync(devmirrorPath)) {
+      console.log('✗ Project: Not initialized');
+      console.log('  Run "devmirror init" to set up this repository.\n');
+      hasErrors = true;
+    } else {
+      console.log('✓ Project: Initialized');
+      console.log(`  Config: ${devmirrorPath}/config.db`);
+    }
+
     // Check 1: Database
     try {
       runMigrations();
@@ -57,27 +69,33 @@ export const createDoctorCommand = (): Command => {
     }
 
     // Check 2: OpenAI API Key
-    const apiKey = getOpenAiApiKey();
-    if (apiKey) {
-      const source = process.env.OPENAI_API_KEY ? 'environment' : 'config';
-      const isValid = isValidApiKeyFormat(apiKey);
-      
-      if (isValid) {
-        console.log('✓ OpenAI API Key: Configured');
-        console.log(`  Source: ${source}`);
-        console.log(`  Key: ${maskApiKey(apiKey)}`);
+    try {
+      const apiKey = getOpenAiApiKey();
+      if (apiKey) {
+        const source = process.env.OPENAI_API_KEY ? 'environment' : 'project config';
+        const isValid = isValidApiKeyFormat(apiKey);
+        
+        if (isValid) {
+          console.log('✓ OpenAI API Key: Configured');
+          console.log(`  Source: ${source}`);
+          console.log(`  Key: ${maskApiKey(apiKey)}`);
+        } else {
+          console.log('⚠ OpenAI API Key: Configured but format looks invalid');
+          console.log(`  Source: ${source}`);
+          console.log(`  Key: ${maskApiKey(apiKey)}`);
+          console.log('  Note: Key format doesn\'t match expected pattern (sk-...)');
+        }
       } else {
-        console.log('⚠ OpenAI API Key: Configured but format looks invalid');
-        console.log(`  Source: ${source}`);
-        console.log(`  Key: ${maskApiKey(apiKey)}`);
-        console.log('  Note: Key format doesn\'t match expected pattern (sk-...)');
+        console.log('✗ OpenAI API Key: Not configured');
+        console.log('\n  To set your API key:');
+        console.log('    Option 1: export OPENAI_API_KEY=sk-your-key-here');
+        console.log('    Option 2: devmirror config set openai_api_key sk-your-key-here');
+        console.log('\n  Get your API key from: https://platform.openai.com/api-keys');
+        hasErrors = true;
       }
-    } else {
-      console.log('✗ OpenAI API Key: Not configured');
-      console.log('\n  To set your API key:');
-      console.log('    Option 1: export OPENAI_API_KEY=sk-your-key-here');
-      console.log('    Option 2: devmirror config set openai_api_key sk-your-key-here');
-      console.log('\n  Get your API key from: https://platform.openai.com/api-keys');
+    } catch (error) {
+      console.log('✗ OpenAI API Key: ERROR');
+      console.log(`  ${error instanceof Error ? error.message : String(error)}`);
       hasErrors = true;
     }
 

@@ -125,12 +125,50 @@ devmirror config set diff_mode true
 
 You can always override with `--safe-mode` flag when running `summarize today`.
 
+## Security & Privacy
+
+### Project-Local Configuration
+
+DevMirror stores all configuration in a `.devmirror/` directory within your project:
+
+```
+your-project/
+├── .devmirror/
+│   └── config.db      ← Project-specific settings and API key
+├── .git/
+└── ...
+```
+
+**Important:**
+- Each project has isolated configuration
+- API keys are never shared between projects
+- The `.devmirror/` directory is in `.gitignore` by default
+- **Never commit the `.devmirror/` folder to version control**
+
+### API Key Storage
+
+Your OpenAI API key can be provided in two ways:
+
+1. **Environment Variable (Recommended for CI/CD)**
+   ```bash
+   export OPENAI_API_KEY=sk-your-key-here
+   ```
+
+2. **Project Config (Convenient for local development)**
+   ```bash
+   devmirror config set openai_api_key sk-your-key-here
+   ```
+
+**Priority:** Environment variable takes precedence over project config.
+
+**Storage:** API keys in project config are stored as plaintext in `.devmirror/config.db`. Ensure this directory is never committed to git.
+
 ## AI Usage & Privacy
 
 DevMirror Agent uses a **Bring Your Own Key (BYOK)** approach:
 - You provide your own OpenAI API key
 - No shared keys or third-party services
-- Your API key is stored locally (plaintext in SQLite for MVP)
+- Your API key is stored locally in project-specific configuration
 
 **What data is sent to OpenAI?**
 - **Safe mode (default)**: Only file names, diff stats, commit subjects, and notes
@@ -156,6 +194,16 @@ Status: partially committed
 - Node.js >= 18.0.0
 - Git installed and available in PATH
 - OpenAI API key
+
+## Upgrading from 0.1.x to 0.2.x
+
+**Breaking Change:** Database location moved from global to project-local.
+
+If you used version 0.1.x:
+1. Remove old global database: `rm -rf ~/.devmirror/`
+2. Remove any `.env` files with API keys: `rm .env`
+3. Reinitialize each project: `devmirror init`
+4. Reconfigure API key in each project or use environment variable
 
 ## Contributing
 

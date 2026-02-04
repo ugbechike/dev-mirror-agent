@@ -3,43 +3,49 @@
  *
  * Feature:
  * Provides a singleton database connection with automatic path selection
- * in the user's home directory (~/.devmirror/devmirror.db).
+ * in the project directory (.devmirror/config.db).
  *
  * Notes:
  * - Database is created automatically if it doesn't exist
  * - Directory is created if needed
  * - Connection is cached for reuse
+ * - Each project has isolated configuration
  */
 
 import Database from 'better-sqlite3';
-import { homedir } from 'os';
 import { join } from 'path';
 import { mkdirSync, existsSync } from 'fs';
 
 let dbInstance: Database.Database | null = null;
+let currentDbPath: string | null = null;
 
 /**
  * Gets the path to the SQLite database file.
  *
  * Feature:
- * Determines the database location in the user's home directory.
+ * Determines the database location in the project directory.
+ *
+ * Args:
+ * - projectPath: optional project path (defaults to current directory)
  *
  * Returns:
- * - Full path to devmirror.db
+ * - Full path to config.db
  *
  * Notes:
- * - Uses ~/.devmirror/devmirror.db
+ * - Uses .devmirror/config.db in project root
  * - Creates directory if it doesn't exist
+ * - Each project has isolated configuration
  */
-export const getDatabasePath = (): string => {
-  const devmirrorDir = join(homedir(), '.devmirror');
+export const getDatabasePath = (projectPath?: string): string => {
+  const baseDir = projectPath || process.cwd();
+  const devmirrorDir = join(baseDir, '.devmirror');
   
   // Ensure directory exists
   if (!existsSync(devmirrorDir)) {
     mkdirSync(devmirrorDir, { recursive: true });
   }
   
-  return join(devmirrorDir, 'devmirror.db');
+  return join(devmirrorDir, 'config.db');
 };
 
 /**
@@ -48,20 +54,32 @@ export const getDatabasePath = (): string => {
  * Feature:
  * Provides a singleton database connection for the application.
  *
+ * Args:
+ * - projectPath: optional project path (defaults to current directory)
+ *
  * Returns:
  * - Database instance
  *
  * Notes:
  * - Connection is cached and reused
+ * - If path changes, old connection is closed and new one created
  * - Automatically runs migrations on first connection
  * - Enables foreign keys and WAL mode for better performance
  */
-export const getDatabase = (): Database.Database => {
+export const getDatabase = (projectPath?: string): Database.Database => {
+  const dbPath = getDatabasePath(projectPath);
+  
+  // If path changed, close old connection and create new one
+  if (dbInstance && currentDbPath !== dbPath) {
+    dbInstance.close();
+    dbInstance = null;
+  }
+  
   if (dbInstance) {
     return dbInstance;
   }
 
-  const dbPath = getDatabasePath();
+  currentDbPath = dbPath;
   dbInstance = new Database(dbPath);
 
   // Enable foreign keys
