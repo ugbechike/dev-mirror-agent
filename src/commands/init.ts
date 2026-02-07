@@ -77,10 +77,11 @@ const isGitRepo = (repoPath: string): boolean => {
  */
 const showApiKeyInstructions = (): void => {
   console.log('To set up your API key later:\n');
-  console.log('  Option 1: Environment variable');
+  console.log('  Option 1 (Recommended): Environment variable');
   console.log('    export OPENAI_API_KEY=sk-your-key-here\n');
-  console.log('  Option 2: Config command');
-  console.log('    devmirror config set openai_api_key sk-your-key-here\n');
+  console.log('  Option 2: Global config command');
+  console.log('    devmirror config set openai_api_key sk-your-key-here');
+  console.log('    (stored in ~/.config/devmirror/credentials)\n');
   console.log('  Get your API key from: https://platform.openai.com/api-keys\n');
   console.log('Run "devmirror doctor" to verify your setup.\n');
 };
@@ -184,8 +185,9 @@ export const createInitCommand = (): Command => {
         }
 
         // Check for API key
-        const { getOpenAiApiKey, setSetting } = await import('../db/settings-store.js');
-        const { maskApiKey } = await import('../core/key-masker.js');
+        const { getOpenAiApiKey } = await import('../db/settings-store.js');
+        const { saveApiKey } = await import('../db/credentials-store.js');
+        const { maskApiKey, isValidApiKeyFormat } = await import('../core/key-masker.js');
 
         const apiKey = getOpenAiApiKey();
 
@@ -198,9 +200,9 @@ export const createInitCommand = (): Command => {
           if (shouldSetup.toLowerCase() !== 'n') {
             const keyInput = await prompt('Enter your OpenAI API key: ');
             
-            if (keyInput && keyInput.trim().length >= 20) {
-              setSetting('openai_api_key', keyInput.trim());
-              console.log(`\n✓ API key saved: ${maskApiKey(keyInput.trim())}\n`);
+            if (keyInput && isValidApiKeyFormat(keyInput.trim())) {
+              saveApiKey(keyInput.trim());
+              console.log(`\n✓ API key saved to ~/.config/devmirror/credentials\n`);
             } else {
               console.log('\n⚠ API key not saved (invalid format)\n');
               showApiKeyInstructions();
@@ -209,7 +211,7 @@ export const createInitCommand = (): Command => {
             showApiKeyInstructions();
           }
         } else {
-          const source = process.env.OPENAI_API_KEY ? 'environment' : 'project config';
+          const source = process.env.OPENAI_API_KEY ? 'environment' : 'global config';
           console.log(`✓ OpenAI API Key: ${maskApiKey(apiKey)} (from ${source})\n`);
         }
       } catch (error) {

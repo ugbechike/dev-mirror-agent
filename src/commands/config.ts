@@ -15,8 +15,9 @@
 
 import { Command } from 'commander';
 import { runMigrations } from '../db/migrations.js';
-import { getAllSettings, setSetting, getOpenAiApiKey } from '../db/settings-store.js';
+import { getAllSettings, getOpenAiApiKey } from '../db/settings-store.js';
 import { getAllRepos } from '../db/repo-store.js';
+import { saveApiKey } from '../db/credentials-store.js';
 import { settingKeySchema } from '../types/zod-schemas.js';
 import { maskApiKey } from '../core/key-masker.js';
 
@@ -45,13 +46,14 @@ export const createConfigCommand = (): Command => {
       // Show API key status
       const apiKey = getOpenAiApiKey();
       if (apiKey) {
-        const source = process.env.OPENAI_API_KEY ? 'environment' : 'config';
+        const source = process.env.OPENAI_API_KEY ? 'environment' : 'global config (~/.config/devmirror/)';
         console.log(`OpenAI API Key: ${maskApiKey(apiKey)} (from ${source})`);
       } else {
         console.log('OpenAI API Key: not configured');
         console.log('\nTo set your API key:');
         console.log('  Option 1: export OPENAI_API_KEY=sk-your-key-here');
         console.log('  Option 2: devmirror config set openai_api_key sk-your-key-here');
+        console.log('            (stored in ~/.config/devmirror/credentials)');
       }
       
       // Show other settings
@@ -96,28 +98,26 @@ export const createConfigCommand = (): Command => {
         process.exit(1);
       }
 
-      // Special handling for API key
+      // Special handling for API key - save to global credentials
       if (key === 'openai_api_key') {
         if (!value || value.trim().length < 10) {
           console.error('\nError: API key appears too short. Please provide a valid OpenAI API key.\n');
           process.exit(1);
         }
+        
+        saveApiKey(value.trim());
+        console.log(`\n✓ API key saved to ~/.config/devmirror/credentials`);
+        console.log(`  Key: ${maskApiKey(value)}`);
+        console.log(`\n⚠ Note: This key is stored globally and will be used for all projects.\n`);
+        return;
       }
 
-      // Special handling for max_diff_kb
-      if (key === 'max_diff_kb') {
-        const num = parseInt(value, 10);
-        if (isNaN(num) || num < 1) {
-          console.error('\nError: max_diff_kb must be a positive number.\n');
-          process.exit(1);
-        }
-      }
-
-      setSetting(parseResult.data, value);
-      
-      // Mask API key in confirmation
-      const displayValue = key === 'openai_api_key' ? maskApiKey(value) : value;
-      console.log(`\n✓ Set ${key} = ${displayValue}\n`);
+      // For non-API-key settings, we would save to project database
+      // But currently we don't have a setSetting that works without openai_api_key
+      // Since settings table is being phased out for project-specific settings
+      console.error(`\nError: Setting "${key}" is not currently supported.`);
+      console.error('Only openai_api_key can be set via config command.\n');
+      process.exit(1);
     });
 
   return config;

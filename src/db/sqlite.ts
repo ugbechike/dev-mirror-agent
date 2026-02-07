@@ -3,13 +3,14 @@
  *
  * Feature:
  * Provides a singleton database connection with automatic path selection
- * in the project directory (.devmirror/config.db).
+ * in the project directory (.devmirror/data.db).
  *
  * Notes:
  * - Database is created automatically if it doesn't exist
  * - Directory is created if needed
  * - Connection is cached for reuse
- * - Each project has isolated configuration
+ * - Each project has isolated data storage
+ * - API keys are NOT stored here (they go to ~/.config/devmirror/)
  */
 
 import Database from 'better-sqlite3';
@@ -29,12 +30,14 @@ let currentDbPath: string | null = null;
  * - projectPath: optional project path (defaults to current directory)
  *
  * Returns:
- * - Full path to config.db
+ * - Full path to data.db
  *
  * Notes:
- * - Uses .devmirror/config.db in project root
+ * - Uses .devmirror/data.db in project root
  * - Creates directory if it doesn't exist
- * - Each project has isolated configuration
+ * - Each project has isolated data storage
+ * - This database contains summaries, notes, and repo info only
+ * - API keys are stored globally in ~/.config/devmirror/
  */
 export const getDatabasePath = (projectPath?: string): string => {
   const baseDir = projectPath || process.cwd();
@@ -45,7 +48,7 @@ export const getDatabasePath = (projectPath?: string): string => {
     mkdirSync(devmirrorDir, { recursive: true });
   }
   
-  return join(devmirrorDir, 'config.db');
+  return join(devmirrorDir, 'data.db');
 };
 
 /**

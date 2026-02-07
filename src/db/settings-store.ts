@@ -13,6 +13,7 @@
 import { getDatabase } from './sqlite.js';
 import { settingSchema, type Setting, type SettingKey } from '../types/zod-schemas.js';
 import { isTestKey } from '../core/key-validator.js';
+import { getStoredApiKey } from './credentials-store.js';
 
 /**
  * Gets a setting value by key.
@@ -103,22 +104,23 @@ export const deleteSetting = (key: SettingKey): void => {
 };
 
 /**
- * Gets the OpenAI API key from environment or settings.
+ * Gets the OpenAI API key from environment or global credentials.
  *
  * Feature:
- * Retrieves the API key with fallback logic: env var first, then settings.
+ * Retrieves the API key with fallback logic: env var first, then global credentials.
  *
  * Returns:
  * - the API key, or null if not configured
  *
  * Notes:
- * - Checks OPENAI_API_KEY environment variable first
- * - Falls back to settings table
+ * - Checks OPENAI_API_KEY environment variable first (highest priority)
+ * - Falls back to ~/.config/devmirror/credentials (global)
  * - Returns null if not found in either location
  * - Throws error if test/dummy key detected
+ * - Never checks project-local database for API keys
  */
 export const getOpenAiApiKey = (): string | null => {
-  // Check environment variable first
+  // Priority 1: Check environment variable
   const envKey = process.env.OPENAI_API_KEY;
   if (envKey && envKey.trim().length > 0) {
     const trimmedKey = envKey.trim();
@@ -134,16 +136,16 @@ export const getOpenAiApiKey = (): string | null => {
     return trimmedKey;
   }
 
-  // Fall back to settings table
-  const configKey = getSetting('openai_api_key');
+  // Priority 2: Check global credentials file
+  const storedKey = getStoredApiKey();
   
-  if (configKey && isTestKey(configKey)) {
+  if (storedKey && isTestKey(storedKey)) {
     throw new Error(
-      'Test/dummy API key detected in project config.\n' +
+      'Test/dummy API key detected in global credentials.\n' +
       'Please use a real OpenAI API key.\n' +
       'Run: devmirror config set openai_api_key sk-your-real-key-here'
     );
   }
   
-  return configKey;
+  return storedKey;
 };

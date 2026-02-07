@@ -33,3 +33,6 @@ yarn-error.log*
 # Testing
 coverage/
 .nyc_output/
+
+#devmirror-0.x.x
+devmirror-0.2.0.tgz

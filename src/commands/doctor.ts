@@ -49,7 +49,7 @@ export const createDoctorCommand = (): Command => {
       hasErrors = true;
     } else {
       console.log('✓ Project: Initialized');
-      console.log(`  Config: ${devmirrorPath}/config.db`);
+      console.log(`  Config: ${devmirrorPath}/data.db`);
     }
 
     // Check 1: Database
@@ -72,7 +72,7 @@ export const createDoctorCommand = (): Command => {
     try {
       const apiKey = getOpenAiApiKey();
       if (apiKey) {
-        const source = process.env.OPENAI_API_KEY ? 'environment' : 'project config';
+        const source = process.env.OPENAI_API_KEY ? 'environment' : 'global config (~/.config/devmirror/)';
         const isValid = isValidApiKeyFormat(apiKey);
         
         if (isValid) {
@@ -90,6 +90,7 @@ export const createDoctorCommand = (): Command => {
         console.log('\n  To set your API key:');
         console.log('    Option 1: export OPENAI_API_KEY=sk-your-key-here');
         console.log('    Option 2: devmirror config set openai_api_key sk-your-key-here');
+        console.log('              (stored in ~/.config/devmirror/credentials)');
         console.log('\n  Get your API key from: https://platform.openai.com/api-keys');
         hasErrors = true;
       }

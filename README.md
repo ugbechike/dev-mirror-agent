@@ -23,16 +23,17 @@ npx devmirror --help
 
 ## Quick Start
 
-1. **Set up your OpenAI API key**
+1. **Set up your OpenAI API key** (Recommended: Environment variable)
 
-   Option A: Environment variable
+   Option A: Environment variable (recommended)
    ```bash
    export OPENAI_API_KEY=sk-your-key-here
    ```
 
-   Option B: Store in config
+   Option B: Global config file
    ```bash
    devmirror config set openai_api_key sk-your-key-here
+   # Stored in ~/.config/devmirror/credentials
    ```
 
 2. **Initialize a repository**
@@ -127,48 +128,57 @@ You can always override with `--safe-mode` flag when running `summarize today`.
 
 ## Security & Privacy
 
-### Project-Local Configuration
+### API Key Storage
 
-DevMirror stores all configuration in a `.devmirror/` directory within your project:
+DevMirror uses a secure, global credentials store for your OpenAI API key:
+
+**Storage location:** `~/.config/devmirror/credentials`
+
+Your OpenAI API key is provided in two ways (priority order):
+
+1. **Environment Variable (Recommended)**
+   ```bash
+   export OPENAI_API_KEY=sk-your-key-here
+   ```
+   - Best for CI/CD environments
+   - Temporary (session-only)
+   - Never written to disk
+
+2. **Global Config File**
+   ```bash
+   devmirror config set openai_api_key sk-your-key-here
+   ```
+   - Stored in `~/.config/devmirror/credentials`
+   - File permissions: `0600` (owner read/write only)
+   - Used across all your projects
+   - Never stored in project directories
+
+### Project Data Storage
+
+DevMirror stores project-specific data locally in each repository:
 
 ```
 your-project/
 ├── .devmirror/
-│   └── config.db      ← Project-specific settings and API key
+│   └── data.db      ← Summaries, notes, and repo info only
 ├── .git/
 └── ...
 ```
 
 **Important:**
-- Each project has isolated configuration
-- API keys are never shared between projects
+- Each project has isolated data storage
+- **No secrets stored in project directory**
 - The `.devmirror/` directory is in `.gitignore` by default
 - **Never commit the `.devmirror/` folder to version control**
 
-### API Key Storage
-
-Your OpenAI API key can be provided in two ways:
-
-1. **Environment Variable (Recommended for CI/CD)**
-   ```bash
-   export OPENAI_API_KEY=sk-your-key-here
-   ```
-
-2. **Project Config (Convenient for local development)**
-   ```bash
-   devmirror config set openai_api_key sk-your-key-here
-   ```
-
-**Priority:** Environment variable takes precedence over project config.
-
-**Storage:** API keys in project config are stored as plaintext in `.devmirror/config.db`. Ensure this directory is never committed to git.
+**Priority:** Environment variable takes precedence over global config file.
 
 ## AI Usage & Privacy
 
 DevMirror Agent uses a **Bring Your Own Key (BYOK)** approach:
 - You provide your own OpenAI API key
 - No shared keys or third-party services
-- Your API key is stored locally in project-specific configuration
+- Your API key is stored globally in `~/.config/devmirror/credentials` (never in project directories)
 
 **What data is sent to OpenAI?**
 - **Safe mode (default)**: Only file names, diff stats, commit subjects, and notes
@@ -195,7 +205,20 @@ Status: partially committed
 - Git installed and available in PATH
 - OpenAI API key
 
-## Upgrading from 0.1.x to 0.2.x
+## Upgrading
+
+### From 0.2.x to 0.3.x
+
+**Breaking Change:** API key storage moved from project-local to global.
+
+If you used version 0.2.x:
+1. Your API key is no longer in `.devmirror/config.db`
+2. Set up your key using one of these methods:
+   - Environment variable: `export OPENAI_API_KEY=sk-your-key-here`
+   - Global config: `devmirror config set openai_api_key sk-your-key-here`
+3. Your summaries and notes remain intact in `.devmirror/data.db`
+
+### From 0.1.x to 0.2.x
 
 **Breaking Change:** Database location moved from global to project-local.
 
