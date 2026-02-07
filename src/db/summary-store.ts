@@ -138,3 +138,72 @@ export const deleteSummary = (id: string): void => {
   const stmt = db.prepare('DELETE FROM daily_summaries WHERE id = ?');
   stmt.run(id);
 };
+
+/**
+ * Gets summaries in a date range.
+ *
+ * Feature:
+ * Retrieves all summaries for a repo between two dates (inclusive).
+ * v0.3.0: Supports filtering by metadata type (daily/weekly).
+ *
+ * Args:
+ * - repoId: the repository UUID
+ * - fromDate: start date (YYYY-MM-DD), inclusive
+ * - toDate: end date (YYYY-MM-DD), inclusive
+ * - type: optional filter by metadata.type ('daily' | 'weekly')
+ *
+ * Returns:
+ * - array of summaries ordered by date ASC
+ */
+export const getSummariesInRange = (
+  repoId: string,
+  fromDate: string,
+  toDate: string,
+  type?: 'daily' | 'weekly'
+): DailySummary[] => {
+  const db = getDatabase();
+  const stmt = db.prepare(`
+    SELECT id, repo_id, summary_date, format, content, metadata_json, created_at
+    FROM daily_summaries
+    WHERE repo_id = ? AND summary_date >= ? AND summary_date <= ?
+    ORDER BY summary_date ASC, created_at DESC
+  `);
+  const rows = stmt.all(repoId, fromDate, toDate);
+  const summaries = rows.map((row) => dailySummarySchema.parse(row));
+
+  // Filter by type if specified
+  if (type) {
+    return summaries.filter((summary) => {
+      try {
+        const metadata = JSON.parse(summary.metadata_json);
+        return metadata.type === type;
+      } catch {
+        return false;
+      }
+    });
+  }
+
+  return summaries;
+};
+
+/**
+ * Gets daily summaries for a week.
+ *
+ * Feature:
+ * Convenience wrapper for getSummariesInRange that filters to daily summaries only.
+ *
+ * Args:
+ * - repoId: the repository UUID
+ * - fromDate: start date (YYYY-MM-DD), inclusive
+ * - toDate: end date (YYYY-MM-DD), inclusive
+ *
+ * Returns:
+ * - array of daily summaries ordered by date ASC
+ */
+export const getDailySummariesForWeek = (
+  repoId: string,
+  fromDate: string,
+  toDate: string
+): DailySummary[] => {
+  return getSummariesInRange(repoId, fromDate, toDate, 'daily');
+};

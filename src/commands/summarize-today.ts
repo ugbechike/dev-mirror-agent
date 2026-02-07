@@ -94,8 +94,11 @@ export const createSummarizeTodayCommand = (): Command => {
       console.log('=== Git Signals ===\n');
       console.log(`Branch: ${signals.branch}`);
       console.log(`Files changed: ${signals.filesChanged.length}`);
-      if (signals.filesChanged.length > 0) {
+      if (signals.filesChanged.length > 0 && signals.filesChanged.length <= 10) {
         console.log('  ' + signals.filesChanged.join('\n  '));
+      } else if (signals.filesChanged.length > 10) {
+        console.log('  (showing first 10)');
+        console.log('  ' + signals.filesChanged.slice(0, 10).join('\n  '));
       }
       console.log(`\nCommits today: ${signals.commits.length}`);
       if (signals.commits.length > 0) {
@@ -104,10 +107,22 @@ export const createSummarizeTodayCommand = (): Command => {
         });
       }
 
-      if (signals.diffStats) {
-        console.log('\nDiff Statistics:');
-        console.log(signals.diffStats);
+      // Display file stats (v0.3.0)
+      if (signals.fileStats.length > 0) {
+        console.log(`\nFile Statistics (${signals.fileStats.length} files):`);
+        const displayCount = Math.min(signals.fileStats.length, 10);
+        for (let i = 0; i < displayCount; i++) {
+          const stat = signals.fileStats[i];
+          console.log(`  ${stat.path}: +${stat.insertions} -${stat.deletions}`);
+        }
+        if (signals.fileStats.length > 10) {
+          console.log(`  ... and ${signals.fileStats.length - 10} more`);
+        }
       }
+
+      // Display totals (v0.3.0)
+      console.log(`\nTotals: ${signals.totals.files} files, +${signals.totals.insertions} -${signals.totals.deletions}`);
+      console.log(`Staged: ${signals.stagedPresent ? 'yes' : 'no'}, Unstaged: ${signals.unstagedPresent ? 'yes' : 'no'}`);
 
       // Calculate diff sizes
       const unstagedSize = Buffer.byteLength(signals.unstagedDiff, 'utf-8') / 1024;
@@ -136,16 +151,20 @@ export const createSummarizeTodayCommand = (): Command => {
         if (diffModeEnabled) {
           console.log('In diff mode, the following would be sent to the LLM:');
           console.log('  - Branch name');
+          console.log('  - Timezone');
           console.log('  - Commit messages');
-          console.log('  - File names');
+          console.log('  - File statistics (numstat per file)');
+          console.log('  - Aggregate totals');
           console.log('  - Raw diffs (staged + unstaged)');
           console.log('  - Notes (if any)');
         } else {
           console.log('In safe mode, the following would be sent to the LLM:');
           console.log('  - Branch name');
-          console.log('  - Commit messages (subjects only)');
-          console.log('  - File names');
-          console.log('  - Diff statistics (lines added/removed)');
+          console.log('  - Timezone');
+          console.log('  - Commit messages (with hashes)');
+          console.log('  - File statistics (numstat per file)');
+          console.log('  - Aggregate totals');
+          console.log('  - Staged/unstaged presence flags');
           console.log('  - Notes (if any)');
           console.log('  - NO raw code/diffs');
         }
@@ -160,6 +179,7 @@ export const createSummarizeTodayCommand = (): Command => {
         
         const maxDiffKb = parseInt(options.maxDiffKb, 10);
         const model = getSetting('model') || undefined;
+        const timezone = repo.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
 
         const result = await generateDailySummary({
           label: repo.label,
@@ -170,6 +190,7 @@ export const createSummarizeTodayCommand = (): Command => {
           maxDiffKb,
           format: options.format as 'md' | 'slack' | 'json',
           model,
+          timezone,
         });
 
         console.log('\n=== Summary ===\n');

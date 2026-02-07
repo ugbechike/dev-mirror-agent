@@ -19,8 +19,10 @@ import { createConfigCommand } from './commands/config.js';
 import { createDoctorCommand } from './commands/doctor.js';
 import { createInitCommand } from './commands/init.js';
 import { createSummarizeTodayCommand } from './commands/summarize-today.js';
+import { addSummarizeWeekCommand } from './commands/summarize-week.js';
 import { createNoteCommand } from './commands/note.js';
 import { createExportCommand } from './commands/export.js';
+import { createListSummariesCommand } from './commands/list-summaries.js';
 
 // Load environment variables
 dotenv.config();
@@ -30,7 +32,7 @@ const program = new Command();
 program
   .name('devmirror')
   .description('Local-first CLI tool for generating daily work summaries from git signals')
-  .version('0.1.0');
+  .version('0.3.0');
 
 // Phase 1 commands
 program.addCommand(createConfigCommand());
@@ -40,10 +42,13 @@ program.addCommand(createDoctorCommand());
 program.addCommand(createInitCommand());
 
 // Phase 3 commands
-program.addCommand(createSummarizeTodayCommand());
+const summarizeCmd = createSummarizeTodayCommand();
+addSummarizeWeekCommand(summarizeCmd);
+program.addCommand(summarizeCmd);
 
 // Phase 4 commands
 program.addCommand(createNoteCommand());
+program.addCommand(createListSummariesCommand());
 
 // Phase 6 commands
 program.addCommand(createExportCommand());

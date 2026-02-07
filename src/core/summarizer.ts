@@ -28,6 +28,8 @@ export interface SummarizerOptions {
   maxDiffKb: number;
   format: 'md' | 'slack' | 'json';
   model?: string;
+  timezone: string;
+  backfilled?: boolean;
 }
 
 /**
@@ -58,7 +60,7 @@ export interface SummarizerResult {
 export const summarize = async (
   options: SummarizerOptions
 ): Promise<SummarizerResult> => {
-  const { label, date, signals, notes, diffMode, maxDiffKb, format, model } = options;
+  const { label, date, signals, notes, diffMode, maxDiffKb, format, model, timezone, backfilled } = options;
 
   // Calculate diff sizes
   const unstagedSize = Buffer.byteLength(signals.unstagedDiff, 'utf-8') / 1024;
@@ -71,14 +73,14 @@ export const summarize = async (
   let mode: 'safe' | 'diff';
 
   if (diffMode && totalDiffSize <= maxDiffKb) {
-    userPrompt = buildDiffModePrompt(label, date, signals, notes);
+    userPrompt = buildDiffModePrompt(label, date, signals, notes, timezone);
     mode = 'diff';
   } else {
     if (diffMode && totalDiffSize > maxDiffKb) {
       console.log(`\n⚠ Diff size (${totalDiffSize.toFixed(2)} KB) exceeds limit (${maxDiffKb} KB)`);
       console.log('Falling back to safe mode...\n');
     }
-    userPrompt = buildSafeModePrompt(label, date, signals, notes);
+    userPrompt = buildSafeModePrompt(label, date, signals, notes, timezone);
     mode = 'safe';
   }
 
@@ -86,13 +88,35 @@ export const summarize = async (
   console.log(`Generating summary using ${model || 'default model'}...`);
   const summaryText = await generateSummary(systemPrompt, userPrompt, model);
 
-  // Build metadata
+  // Compute day boundary (midnight of the given date)
+  const dayBoundaryIso = `${date}T00:00:00`;
+
+  // Build v0.3.0 metadata with evidence bundle
   const metadata: SummaryMetadata = {
-    branch: signals.branch,
-    commit_count: signals.commits.length,
-    files_changed: signals.filesChanged.length,
+    version: '0.3.0',
+    type: 'daily',
     mode,
     model: model || 'gpt-4o-mini',
+    branch: signals.branch,
+    timezone,
+    generated_at_iso: new Date().toISOString(),
+    day_boundary: {
+      kind: 'local_midnight',
+      iso: dayBoundaryIso,
+    },
+    notes_count: notes.length,
+    backfilled: backfilled || false,
+    commits: signals.commits.map((c) => ({ sha: c.hash, subject: c.subject })),
+    file_stats: signals.fileStats,
+    totals: signals.totals,
+    staged_present: signals.stagedPresent,
+    unstaged_present: signals.unstagedPresent,
+    ddio: {
+      decisions: [],
+      direction: [],
+      impact: [],
+      oversight: [],
+    },
   };
 
   // Format output

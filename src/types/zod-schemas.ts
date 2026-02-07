@@ -96,13 +96,49 @@ export type LlmRun = z.infer<typeof llmRunSchema>;
 
 /**
  * Summary metadata schema (stored as JSON in daily_summaries.metadata_json).
+ * 
+ * v0.3.0 expansion:
+ * - Evidence bundle (commits, file_stats, totals)
+ * - DDIO extraction fields (decisions, direction, impact, oversight)
+ * - Backfill tracking
+ * - Day boundary and timezone information
  */
 export const summaryMetadataSchema = z.object({
-  branch: z.string(),
-  commit_count: z.number(),
-  files_changed: z.number(),
+  version: z.literal('0.3.0'),
+  type: z.enum(['daily', 'weekly']),
   mode: z.enum(['safe', 'diff']),
   model: z.string(),
+  branch: z.string(),
+  timezone: z.string(),
+  generated_at_iso: z.string(),
+  day_boundary: z.object({
+    kind: z.literal('local_midnight'),
+    iso: z.string(),
+  }),
+  notes_count: z.number(),
+  backfilled: z.boolean(),
+  commits: z.array(z.object({ 
+    sha: z.string(), 
+    subject: z.string() 
+  })),
+  file_stats: z.array(z.object({
+    path: z.string(),
+    insertions: z.number(),
+    deletions: z.number(),
+  })),
+  totals: z.object({
+    files: z.number(),
+    insertions: z.number(),
+    deletions: z.number(),
+  }),
+  staged_present: z.boolean(),
+  unstaged_present: z.boolean(),
+  ddio: z.object({
+    decisions: z.array(z.string()),
+    direction: z.array(z.string()),
+    impact: z.array(z.string()),
+    oversight: z.array(z.string()),
+  }),
 });
 
 export type SummaryMetadata = z.infer<typeof summaryMetadataSchema>;

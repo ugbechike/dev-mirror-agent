@@ -1,12 +1,17 @@
 # DevMirror Agent
 
-A local-first CLI tool that generates concise daily work summaries for engineers from git signals, without requiring GitHub or organization access.
+**Engineering Memory Infrastructure** built on the DDIO framework: Decision, Direction, Impact, Oversight.
+
+A local-first CLI tool that generates paste-ready daily + weekly summaries from local git signals, without requiring GitHub or organization access.
 
 ## Features
 
+- **Engineering Memory Infrastructure**: Captures Decision, Direction, Impact, and Oversight (DDIO) from your work
 - **Local-first**: Works entirely with local git repositories
 - **Privacy-focused**: Safe mode (default) never sends code to LLMs
 - **BYOK**: Bring Your Own OpenAI API Key
+- **Weekly Digests**: Automatic aggregation with hybrid backfill
+- **Evidence Bundle**: Every summary includes defensible proof (commits, file stats, totals)
 - **npm-ready**: Install globally or run via npx
 
 ## Installation
@@ -53,10 +58,45 @@ npx devmirror --help
    devmirror summarize today
    ```
 
-5. **Export your summary**
+5. **Generate your weekly digest**
+   ```bash
+   devmirror summarize week
+   # Auto-backfills missing daily summaries from git history
+   ```
+
+6. **Export your summary**
    ```bash
    devmirror export --date today --format slack
+   # Or export a range
+   devmirror export --from 2026-01-01 --to 2026-01-07 --format md
    ```
+
+## What is DDIO?
+
+DevMirror v0.3.0 implements the **DDIO framework** for engineering memory:
+
+- **Decision / Direction**: What approach was chosen or progressed, and why
+- **Impact**: What changed as a result (user/system/team outcomes)
+- **Oversight**: Validation, reviews, risk mitigation, coordination, testing
+- **Carryover**: What's still in progress (only if explicit)
+
+Summaries shift away from "changelog-style" file dumps toward professional engineering updates that emphasize decisions, outcomes, and oversight.
+
+## Evidence Receipts
+
+Every summary (daily and weekly) includes a **proof bundle** in metadata:
+
+- Branch name and timezone
+- Day boundary used (midnight in your local timezone)
+- Commit shas + subjects
+- Per-file statistics (insertions/deletions per path)
+- Aggregate totals (files changed, lines added/removed)
+- Staged/unstaged presence flags
+- Notes count
+- Whether diff mode was used
+- Generation timestamp
+
+**Important**: Diffs are never persisted. Only metadata signals are stored.
 
 ## Commands
 
@@ -69,7 +109,7 @@ Options:
 - `--diff-mode <true|false>` - Enable diff mode (default: false)
 
 ### `devmirror summarize today`
-Generate today's work summary.
+Generate today's work summary using the DDIO framework.
 
 Options:
 - `--repo <path>` - Repository path (default: current directory)
@@ -79,20 +119,55 @@ Options:
 - `--safe-mode` - Force safe mode (override config)
 - `--max-diff-kb <number>` - Max diff size in KB (default: 250)
 
+### `devmirror summarize week`
+Generate weekly digest from daily summaries with hybrid backfill.
+
+Options:
+- `--repo <path>` - Repository path (default: current directory)
+- `--from <YYYY-MM-DD>` - Start date (default: 7 days ago)
+- `--to <YYYY-MM-DD>` - End date (default: today)
+- `--format <md|slack|json>` - Output format (default: md)
+- `--preview` - Preview without saving
+- `--dry-run` - Show coverage report without generating
+- `--backfill` - Auto-generate missing daily summaries from git history
+- `--no-backfill` - Fail if any daily summaries are missing
+
+**Hybrid backfill**: If daily summaries are missing for the date range, DevMirror will:
+1. Prompt you to generate them from git history (interactive mode)
+2. Auto-generate if `--backfill` flag is used
+3. Fail if `--no-backfill` flag is used
+
+Backfilled summaries are marked with `backfilled: true` in metadata and use safe mode.
+
 ### `devmirror note "<text>"`
 Add a note for today.
 
 Options:
 - `--repo <path>` - Repository path (default: current directory)
 
-### `devmirror export`
-Export a saved summary.
+### `devmirror list summaries`
+List saved summaries in a date range.
 
 Options:
 - `--repo <path>` - Repository path (default: current directory)
-- `--date <today|YYYY-MM-DD>` - Date to export (default: today)
+- `--from <YYYY-MM-DD>` - Start date (default: 30 days ago)
+- `--to <YYYY-MM-DD>` - End date (default: today)
+- `--type <daily|weekly|all>` - Filter by type (default: all)
+
+Displays: date, type, mode, commit count, files changed, model, backfilled indicator.
+
+### `devmirror export`
+Export a saved summary (single date or range).
+
+Options:
+- `--repo <path>` - Repository path (default: current directory)
+- `--date <today|YYYY-MM-DD>` - Single date to export (default: today)
+- `--from <YYYY-MM-DD>` - Start date for range export (use with --to)
+- `--to <YYYY-MM-DD>` - End date for range export (use with --from)
 - `--format <md|slack|json>` - Output format (default: md)
 - `--out <path>` - Write to file instead of stdout
+
+**Note**: `--date` and `--from/--to` are mutually exclusive.
 
 ### `devmirror config`
 Manage configuration.
@@ -112,9 +187,11 @@ Run health checks and validate setup.
 ### Safe Mode (Default)
 Never sends raw code to the LLM. Only sends:
 - File names that changed
-- Diff statistics (lines added/removed)
-- Commit messages
+- Per-file statistics (insertions/deletions via numstat)
+- Aggregate totals
+- Commit messages (with shas)
 - Your notes
+- Timezone and branch information
 
 ### Diff Mode (Opt-in)
 Sends raw diffs to the LLM for higher quality summaries. Must be explicitly enabled:
@@ -125,6 +202,8 @@ devmirror config set diff_mode true
 ```
 
 You can always override with `--safe-mode` flag when running `summarize today`.
+
+**v0.3.0 Note**: Diffs are never persisted in the database. Only metadata signals (file stats, totals, commit shas) are stored.
 
 ## Security & Privacy
 
@@ -188,15 +267,49 @@ DevMirror Agent uses a **Bring Your Own Key (BYOK)** approach:
 
 ## Example Output
 
-```
-2026-02-03 — Client: Acme Corp
+### Daily Summary (DDIO-focused)
 
-- Implemented user authentication flow with JWT tokens
-- Fixed pagination bug in dashboard data table
-- Researched Redis caching strategies for API endpoints
-- Updated API documentation for new endpoints
+```
+2026-02-06 — Client: Acme Corp
+
+- **Decision/Direction**: Chose JWT-based authentication over session cookies to enable stateless API access for mobile clients
+- **Impact**: Authentication flow now supports mobile app; API endpoints return 401 with clear error messages for unauthorized requests
+- **Oversight**: Added unit tests for token validation; reviewed security considerations with team lead
+- **Carryover**: Token refresh logic still pending; needs coordination with frontend team
 
 Status: partially committed
+Evidence: 8 commits, 12 files changed
+```
+
+### Weekly Digest
+
+```
+2026-01-27..2026-02-02 — Client: Acme Corp (Weekly Digest)
+
+**Highlights**
+- Completed user authentication system with JWT tokens and role-based access control
+- Resolved critical pagination bug affecting 10K+ records in dashboard
+- Established Redis caching strategy reducing API response time by 60%
+
+**Decisions / Direction**
+- Adopted Redis for caching layer after benchmarking against in-memory and file-based solutions
+- Chose bcrypt for password hashing (reviewed security best practices)
+
+**Impact**
+- Users can now authenticate via API and mobile app
+- Dashboard loads 60% faster with new caching
+- Reduced API server load by 40%
+
+**Oversight**
+- Security review completed for authentication flow
+- Load testing conducted with 1000 concurrent users
+- Documentation updated for new API endpoints
+
+**Carryover**
+- Token refresh logic pending frontend coordination
+- Caching TTL tuning based on production metrics
+
+Evidence: 42 commits, 87 files changed
 ```
 
 ## Requirements

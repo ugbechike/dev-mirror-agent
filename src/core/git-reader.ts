@@ -15,6 +15,24 @@ import { execSync } from 'child_process';
 import { resolve } from 'path';
 
 /**
+ * Per-file statistics from numstat.
+ */
+export interface FileStats {
+  path: string;
+  insertions: number;
+  deletions: number;
+}
+
+/**
+ * Aggregate diff totals.
+ */
+export interface DiffTotals {
+  files: number;
+  insertions: number;
+  deletions: number;
+}
+
+/**
  * Git signals collected from a repository.
  */
 export interface GitSignals {
@@ -24,6 +42,10 @@ export interface GitSignals {
   commits: GitCommit[];
   filesChanged: string[];
   diffStats: string;
+  fileStats: FileStats[];
+  totals: DiffTotals;
+  stagedPresent: boolean;
+  unstagedPresent: boolean;
 }
 
 /**
@@ -200,6 +222,84 @@ export const getDiffStats = (repoPath: string): string => {
 };
 
 /**
+ * Gets per-file insertion/deletion counts (numstat).
+ *
+ * Feature:
+ * Retrieves per-file statistics from both staged and unstaged changes,
+ * merged by path. Used for v0.3.0 evidence bundle.
+ *
+ * Args:
+ * - repoPath: absolute path to repository
+ *
+ * Returns:
+ * - array of FileStats objects (one per unique file)
+ *
+ * Notes:
+ * - Runs --numstat for staged and unstaged separately
+ * - Merges by path, summing insertions/deletions
+ * - Binary files show as 0/0
+ */
+export const getNumStats = (repoPath: string): FileStats[] => {
+  const unstagedOutput = execGit(repoPath, 'diff --numstat');
+  const stagedOutput = execGit(repoPath, 'diff --cached --numstat');
+
+  const statsMap = new Map<string, FileStats>();
+
+  const parseNumstat = (output: string): void => {
+    if (!output) return;
+
+    output.split('\n').forEach((line) => {
+      const parts = line.split('\t');
+      if (parts.length < 3) return;
+
+      const insertions = parts[0] === '-' ? 0 : parseInt(parts[0], 10);
+      const deletions = parts[1] === '-' ? 0 : parseInt(parts[1], 10);
+      const path = parts[2];
+
+      if (statsMap.has(path)) {
+        const existing = statsMap.get(path)!;
+        existing.insertions += insertions;
+        existing.deletions += deletions;
+      } else {
+        statsMap.set(path, { path, insertions, deletions });
+      }
+    });
+  };
+
+  parseNumstat(unstagedOutput);
+  parseNumstat(stagedOutput);
+
+  return Array.from(statsMap.values());
+};
+
+/**
+ * Computes aggregate totals from per-file stats.
+ *
+ * Feature:
+ * Sums insertions and deletions across all files.
+ *
+ * Args:
+ * - fileStats: array of per-file statistics
+ *
+ * Returns:
+ * - aggregate totals (files, insertions, deletions)
+ */
+export const computeTotals = (fileStats: FileStats[]): DiffTotals => {
+  const totals: DiffTotals = {
+    files: fileStats.length,
+    insertions: 0,
+    deletions: 0,
+  };
+
+  fileStats.forEach((stat) => {
+    totals.insertions += stat.insertions;
+    totals.deletions += stat.deletions;
+  });
+
+  return totals;
+};
+
+/**
  * Collects all git signals for today's summary.
  *
  * Feature:
@@ -218,12 +318,125 @@ export const getDiffStats = (repoPath: string): string => {
 export const collectGitSignals = (repoPath: string): GitSignals => {
   const absolutePath = resolve(repoPath);
 
+  const unstagedDiff = getUnstagedDiff(absolutePath);
+  const stagedDiff = getStagedDiff(absolutePath);
+  const fileStats = getNumStats(absolutePath);
+  const totals = computeTotals(fileStats);
+
   return {
     branch: getCurrentBranch(absolutePath),
-    unstagedDiff: getUnstagedDiff(absolutePath),
-    stagedDiff: getStagedDiff(absolutePath),
+    unstagedDiff,
+    stagedDiff,
     commits: getTodayCommits(absolutePath),
     filesChanged: getChangedFiles(absolutePath),
     diffStats: getDiffStats(absolutePath),
+    fileStats,
+    totals,
+    stagedPresent: stagedDiff.length > 0,
+    unstagedPresent: unstagedDiff.length > 0,
+  };
+};
+
+/**
+ * Collects git signals for a specific historical date.
+ *
+ * Feature:
+ * Retrieves git signals for a past date, used for backfilling daily summaries
+ * in the weekly digest command.
+ *
+ * Args:
+ * - repoPath: absolute path to repository
+ * - date: target date in YYYY-MM-DD format
+ * - timezone: timezone string (e.g. 'America/New_York')
+ *
+ * Returns:
+ * - git signals for the specified date (no working tree diffs)
+ *
+ * Notes:
+ * - Uses git log with --since/--until to get commits for that day
+ * - Uses git diff between first and last commit to get aggregate changes
+ * - Returns empty diffs (no working tree state for historical dates)
+ * - Returns empty arrays if no commits found for that date
+ */
+export const collectGitSignalsForDate = (
+  repoPath: string,
+  date: string,
+  _timezone: string
+): GitSignals => {
+  const absolutePath = resolve(repoPath);
+
+  // Parse date and compute day boundaries in local timezone
+  const dayStart = `${date}T00:00:00`;
+  const dayEnd = `${date}T23:59:59`;
+
+  // Get commits for the specific date
+  const output = execGit(
+    absolutePath,
+    `log --since="${dayStart}" --until="${dayEnd}" --pretty=format:"%H|%s|%an|%ai"`
+  );
+
+  const commits: GitCommit[] = [];
+  if (output) {
+    output.split('\n').forEach((line) => {
+      const [hash, subject, author, commitDate] = line.split('|');
+      commits.push({ hash, subject, author, date: commitDate });
+    });
+  }
+
+  // If no commits, return empty signals
+  if (commits.length === 0) {
+    return {
+      branch: getCurrentBranch(absolutePath),
+      unstagedDiff: '',
+      stagedDiff: '',
+      commits: [],
+      filesChanged: [],
+      diffStats: '',
+      fileStats: [],
+      totals: { files: 0, insertions: 0, deletions: 0 },
+      stagedPresent: false,
+      unstagedPresent: false,
+    };
+  }
+
+  // Get diff from first commit parent to last commit
+  const firstCommit = commits[commits.length - 1].hash;
+  const lastCommit = commits[0].hash;
+
+  const numstatOutput = execGit(
+    absolutePath,
+    `diff ${firstCommit}^..${lastCommit} --numstat`
+  );
+
+  const fileStats: FileStats[] = [];
+  if (numstatOutput) {
+    numstatOutput.split('\n').forEach((line) => {
+      const parts = line.split('\t');
+      if (parts.length < 3) return;
+
+      const insertions = parts[0] === '-' ? 0 : parseInt(parts[0], 10);
+      const deletions = parts[1] === '-' ? 0 : parseInt(parts[1], 10);
+      const path = parts[2];
+
+      fileStats.push({ path, insertions, deletions });
+    });
+  }
+
+  const totals = computeTotals(fileStats);
+
+  // Extract unique file paths
+  const filesChanged = fileStats.map((stat) => stat.path);
+
+  return {
+    branch: getCurrentBranch(absolutePath),
+    unstagedDiff: '',
+    stagedDiff: '',
+    commits,
+    filesChanged,
+    diffStats: '',
+    fileStats,
+    totals,
+    stagedPresent: false,
+    unstagedPresent: false,
   };
 };
