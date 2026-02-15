@@ -1,4 +1,4 @@
-# DevMirror Agent
+# DevMirror CLI
 
 **Engineering Memory Infrastructure** - Local-first CLI for generating credible daily and weekly summaries from git signals.
 
@@ -323,12 +323,12 @@ For a standalone privacy document, see [PRIVACY.md](PRIVACY.md).
 
 ## AI Usage & Privacy
 
-DevMirror Agent uses a **Bring Your Own Key (BYOK)** approach:
+DevMirror CLI uses a **Bring Your Own Key (BYOK)** approach:
 - You provide your own OpenAI API key
 - No shared keys or third-party services
 - Your API key is stored globally in `~/.config/devmirror/credentials` (never in project directories)
 
-**Privacy guarantee**: DevMirror Agent never uploads anything except what you explicitly allow in diff mode (see [Data shared with third parties](#data-shared-with-third-parties)).
+**Privacy guarantee**: DevMirror CLI never uploads anything except what you explicitly allow in diff mode (see [Data shared with third parties](#data-shared-with-third-parties)).
 
 ## Example Output
 

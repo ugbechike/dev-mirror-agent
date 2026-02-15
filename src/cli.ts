@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * DevMirror Agent CLI entry point.
+ * DevMirror CLI entry point.
  *
  * Feature:
  * Main CLI orchestrator that registers all commands and handles top-level

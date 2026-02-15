@@ -1,4 +1,4 @@
-# DevMirror Agent
+# DevMirror CLI
 
 A local-first CLI tool that generates concise daily work summaries for engineers from git signals, without requiring GitHub or organization access.
 
@@ -165,7 +165,7 @@ Your OpenAI API key can be provided in two ways:
 
 ## AI Usage & Privacy
 
-DevMirror Agent uses a **Bring Your Own Key (BYOK)** approach:
+DevMirror CLI uses a **Bring Your Own Key (BYOK)** approach:
 - You provide your own OpenAI API key
 - No shared keys or third-party services
 - Your API key is stored locally in project-specific configuration
@@ -174,7 +174,7 @@ DevMirror Agent uses a **Bring Your Own Key (BYOK)** approach:
 - **Safe mode (default)**: Only file names, diff stats, commit subjects, and notes
 - **Diff mode (opt-in)**: Raw diffs are included for better summaries
 
-**Privacy guarantee**: DevMirror Agent never uploads anything except what you explicitly allow in diff mode.
+**Privacy guarantee**: DevMirror CLI never uploads anything except what you explicitly allow in diff mode.
 
 ## Example Output
 

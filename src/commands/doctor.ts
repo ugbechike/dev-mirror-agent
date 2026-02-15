@@ -2,7 +2,7 @@
  * Doctor command implementation.
  *
  * Feature:
- * Runs health checks to validate the DevMirror Agent setup.
+ * Runs health checks to validate the DevMirror CLI setup.
  *
  * Checks:
  * - SQLite database is writable
@@ -39,7 +39,7 @@ export const createDoctorCommand = (): Command => {
   doctor.description('Run health checks and validate setup');
 
   doctor.action(() => {
-    console.log('\n=== DevMirror Agent Health Check ===\n');
+    console.log('\n=== DevMirror CLI Health Check ===\n');
 
     let hasErrors = false;
 
@@ -144,7 +144,7 @@ export const createDoctorCommand = (): Command => {
       console.log('⚠ Some checks failed. Please fix the issues above.\n');
       process.exit(1);
     } else {
-      console.log('✓ All checks passed! DevMirror Agent is ready to use.\n');
+      console.log('✓ All checks passed! DevMirror CLI is ready to use.\n');
     }
   });
 
