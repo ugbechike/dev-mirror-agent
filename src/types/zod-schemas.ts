@@ -97,14 +97,16 @@ export type LlmRun = z.infer<typeof llmRunSchema>;
 /**
  * Summary metadata schema (stored as JSON in daily_summaries.metadata_json).
  * 
- * v0.3.0 expansion:
+ * v0.5.0 expansion:
  * - Evidence bundle (commits, file_stats, totals)
  * - DDIO extraction fields (decisions, direction, impact, oversight)
  * - Backfill tracking
  * - Day boundary and timezone information
+ * - Memory continuity support
+ * - Initiative limits enforcement
  */
 export const summaryMetadataSchema = z.object({
-  version: z.literal('0.3.0'),
+  version: z.literal('0.5.0'),
   type: z.enum(['daily', 'weekly']),
   mode: z.enum(['safe', 'diff']),
   model: z.string(),

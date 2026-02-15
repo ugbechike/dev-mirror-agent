@@ -15,7 +15,7 @@ import { resolve } from 'path';
 import { runMigrations } from '../db/migrations.js';
 import { getRepoByPath } from '../db/repo-store.js';
 import { getNotesByDate } from '../db/note-store.js';
-import { createSummary } from '../db/summary-store.js';
+import { createSummary, getMostRecentSummary } from '../db/summary-store.js';
 import { collectGitSignals } from '../core/git-reader.js';
 import { summarize as generateDailySummary } from '../core/summarizer.js';
 import { getSetting } from '../db/settings-store.js';
@@ -181,6 +181,12 @@ export const createSummarizeTodayCommand = (): Command => {
         const model = getSetting('model') || undefined;
         const timezone = repo.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+        // Fetch previous day's summary for memory continuity (v0.5.0)
+        const previousSummary = getMostRecentSummary(repo.id, todayDate);
+        if (previousSummary) {
+          console.log(`Found previous summary from ${previousSummary.summary_date} for continuity\n`);
+        }
+
         const result = await generateDailySummary({
           label: repo.label,
           date: todayDate,
@@ -191,6 +197,7 @@ export const createSummarizeTodayCommand = (): Command => {
           format: options.format as 'md' | 'slack' | 'json',
           model,
           timezone,
+          previousSummary: previousSummary?.content,
         });
 
         console.log('\n=== Summary ===\n');

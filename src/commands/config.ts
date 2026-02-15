@@ -7,6 +7,8 @@
  * Commands:
  * - config show: displays all settings (with masked API key)
  * - config set <key> <value>: sets a configuration value
+ * - config unset <key>: removes a saved configuration value
+ * - config clear: removes all global config
  *
  * Notes:
  * - API keys are always masked in output
@@ -17,7 +19,7 @@ import { Command } from 'commander';
 import { runMigrations } from '../db/migrations.js';
 import { getAllSettings, getOpenAiApiKey } from '../db/settings-store.js';
 import { getAllRepos } from '../db/repo-store.js';
-import { saveApiKey } from '../db/credentials-store.js';
+import { saveApiKey, removeStoredApiKey, clearGlobalConfig, getGlobalConfigDir } from '../db/credentials-store.js';
 import { settingKeySchema } from '../types/zod-schemas.js';
 import { maskApiKey } from '../core/key-masker.js';
 
@@ -118,6 +120,36 @@ export const createConfigCommand = (): Command => {
       console.error(`\nError: Setting "${key}" is not currently supported.`);
       console.error('Only openai_api_key can be set via config command.\n');
       process.exit(1);
+    });
+
+  // config unset
+  config
+    .command('unset')
+    .description('Remove a saved configuration value')
+    .argument('<key>', 'Setting key (openai_api_key)')
+    .action((key: string) => {
+      // Only openai_api_key is supported for now
+      if (key !== 'openai_api_key') {
+        console.error(`\nError: Invalid setting key "${key}"`);
+        console.error('Only openai_api_key can be unset.\n');
+        process.exit(1);
+      }
+
+      removeStoredApiKey();
+      console.log('\n✓ Saved API key removed');
+      console.log('  Use OPENAI_API_KEY environment variable or');
+      console.log('  "devmirror config set openai_api_key" to set again.\n');
+    });
+
+  // config clear
+  config
+    .command('clear')
+    .description('Remove all global DevMirror config')
+    .action(() => {
+      const configDir = getGlobalConfigDir();
+      clearGlobalConfig();
+      console.log('\n✓ Global config cleared');
+      console.log(`  Removed: ${configDir}\n`);
     });
 
   return config;

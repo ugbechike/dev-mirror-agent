@@ -6,6 +6,7 @@
  *
  * Checks:
  * - SQLite database is writable
+ * - Repository is registered (repos table)
  * - OpenAI API key is configured
  * - Git is available in PATH
  *
@@ -17,9 +18,10 @@
 import { Command } from 'commander';
 import { existsSync } from 'fs';
 import { execSync } from 'child_process';
-import { join } from 'path';
+import { join, resolve } from 'path';
 import { runMigrations } from '../db/migrations.js';
 import { getDatabasePath } from '../db/sqlite.js';
+import { getRepoByPath } from '../db/repo-store.js';
 import { getOpenAiApiKey } from '../db/settings-store.js';
 import { maskApiKey, isValidApiKeyFormat } from '../core/key-masker.js';
 
@@ -52,23 +54,49 @@ export const createDoctorCommand = (): Command => {
       console.log(`  Config: ${devmirrorPath}/data.db`);
     }
 
-    // Check 1: Database
-    try {
-      runMigrations();
-      const dbPath = getDatabasePath();
-      if (existsSync(dbPath)) {
-        console.log('✓ Database: OK');
-        console.log(`  Location: ${dbPath}`);
-      } else {
-        console.log('✗ Database: Not found (will be created on first use)');
+    // Check 1: Database (skip when not initialized so we never create .devmirror here)
+    if (!existsSync(devmirrorPath)) {
+      console.log('○ Database: N/A (run "devmirror init" first)');
+    } else {
+      try {
+        runMigrations();
+        const dbPath = getDatabasePath();
+        if (existsSync(dbPath)) {
+          console.log('✓ Database: OK');
+          console.log(`  Location: ${dbPath}`);
+        } else {
+          console.log('✗ Database: Not found (will be created on first use)');
+        }
+      } catch (error) {
+        console.log('✗ Database: ERROR');
+        console.log(`  ${error instanceof Error ? error.message : String(error)}`);
+        hasErrors = true;
       }
-    } catch (error) {
-      console.log('✗ Database: ERROR');
-      console.log(`  ${error instanceof Error ? error.message : String(error)}`);
-      hasErrors = true;
     }
 
-    // Check 2: OpenAI API Key
+    // Check 2: Repository registered (only when project initialized and DB available)
+    if (!existsSync(devmirrorPath)) {
+      console.log('○ Repository: N/A (run "devmirror init" first)');
+    } else {
+      try {
+        const repoPath = resolve(process.cwd());
+        const repo = getRepoByPath(repoPath);
+        if (!repo) {
+          console.log('✗ Repository: Not registered');
+          console.log('  Repository not registered. Run devmirror init to register this repository.');
+          hasErrors = true;
+        } else {
+          console.log('✓ Repository: Registered');
+          console.log(`  Label: ${repo.label}`);
+        }
+      } catch (error) {
+        console.log('✗ Repository: ERROR');
+        console.log(`  ${error instanceof Error ? error.message : String(error)}`);
+        hasErrors = true;
+      }
+    }
+
+    // Check 3: OpenAI API Key
     try {
       const apiKey = getOpenAiApiKey();
       if (apiKey) {
@@ -100,7 +128,7 @@ export const createDoctorCommand = (): Command => {
       hasErrors = true;
     }
 
-    // Check 3: Git availability
+    // Check 4: Git availability
     try {
       execSync('git --version', { stdio: 'pipe' });
       console.log('✓ Git: Available');

@@ -23,6 +23,9 @@ import { addSummarizeWeekCommand } from './commands/summarize-week.js';
 import { createNoteCommand } from './commands/note.js';
 import { createExportCommand } from './commands/export.js';
 import { createListSummariesCommand } from './commands/list-summaries.js';
+import { createDashboardCommand } from './commands/dashboard.js';
+import { createUnsetCommand } from './commands/unset.js';
+import { createUninstallCommand } from './commands/uninstall.js';
 
 // Load environment variables
 dotenv.config();
@@ -31,12 +34,14 @@ const program = new Command();
 
 program
   .name('devmirror')
-  .description('Local-first CLI tool for generating daily work summaries from git signals')
-  .version('0.3.0');
+  .description('Engineering memory infrastructure - local-first CLI for generating credible daily and weekly summaries from git signals')
+  .version('0.5.0');
 
 // Phase 1 commands
 program.addCommand(createConfigCommand());
 program.addCommand(createDoctorCommand());
+program.addCommand(createUnsetCommand());
+program.addCommand(createUninstallCommand());
 
 // Phase 2 commands
 program.addCommand(createInitCommand());
@@ -52,5 +57,8 @@ program.addCommand(createListSummariesCommand());
 
 // Phase 6 commands
 program.addCommand(createExportCommand());
+
+// v0.5.0 commands
+program.addCommand(createDashboardCommand());
 
 program.parse(process.argv);

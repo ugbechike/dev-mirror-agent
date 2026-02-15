@@ -87,6 +87,12 @@ export const runMigrations = (): void => {
     ON daily_summaries(repo_id, summary_date);
   `);
 
+  // v0.5.0: Composite index for efficient dashboard queries
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_summaries_repo_date_desc
+    ON daily_summaries(repo_id, summary_date DESC);
+  `);
+
   // LLM runs table - optional tracking of LLM calls
   db.exec(`
     CREATE TABLE IF NOT EXISTS llm_runs (

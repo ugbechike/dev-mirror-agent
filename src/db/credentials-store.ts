@@ -13,7 +13,7 @@
 
 import { homedir } from 'os';
 import { join } from 'path';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync, rmSync } from 'fs';
 
 /**
  * Gets the path to the global credentials file.
@@ -98,4 +98,59 @@ export const getStoredApiKey = (): string | null => {
  */
 export const hasStoredCredentials = (): boolean => {
   return existsSync(getCredentialsPath());
+};
+
+/**
+ * Gets the path to the global config directory.
+ *
+ * Feature:
+ * Returns the directory path where global config is stored.
+ *
+ * Returns:
+ * - Full path to ~/.config/devmirror/ directory
+ *
+ * Notes:
+ * - Does not create the directory
+ * - Used for cleanup operations and messaging
+ */
+export const getGlobalConfigDir = (): string => {
+  return join(homedir(), '.config', 'devmirror');
+};
+
+/**
+ * Removes the stored API key from the global credentials file.
+ *
+ * Feature:
+ * Deletes the credentials file, removing the saved API key.
+ *
+ * Notes:
+ * - Idempotent: no-op if credentials file doesn't exist
+ * - Does not remove the ~/.config/devmirror directory
+ * - Directory remains for future config set operations
+ */
+export const removeStoredApiKey = (): void => {
+  const path = getCredentialsPath();
+  
+  if (existsSync(path)) {
+    unlinkSync(path);
+  }
+};
+
+/**
+ * Removes the entire global config directory.
+ *
+ * Feature:
+ * Deletes ~/.config/devmirror/ and all its contents.
+ *
+ * Notes:
+ * - Idempotent: no-op if directory doesn't exist
+ * - Removes credentials file and any other global config
+ * - Used by uninstall and config clear commands
+ */
+export const clearGlobalConfig = (): void => {
+  const configDir = getGlobalConfigDir();
+  
+  if (existsSync(configDir)) {
+    rmSync(configDir, { recursive: true, force: true });
+  }
 };

@@ -22,11 +22,11 @@ import type { DailyNote } from '../types/zod-schemas.js';
  * Returns:
  * - system prompt string
  * 
- * v0.3.0 changes:
- * - Single-engineer perspective (no "we", "team", "led")
- * - Initiative-first grouping (by branch/ticket/work stream)
- * - Evidence-based Impact and Oversight sections
- * - Factual decision statements
+ * v0.5.0 changes (v0.3.0 format style):
+ * - Stricter narrative rules (no team/leadership language)
+ * - Memory continuity emphasis
+ * - Initiative limits enforcement
+ * - v0.3.0 bullet-point style with bold headers
  */
 export const getSystemPrompt = (): string => {
   return `You are generating a single-engineer work summary for a professional engineer.
@@ -50,10 +50,10 @@ STRUCTURE (Initiative-first):
 - Each initiative block should include:
   * Initiative/Branch/Ticket title
   * A factual decision or approach statement (what was chosen and why)
-  * Impact section (only if there's observable change: behavior, correctness, coverage, clarity)
-  * Oversight section (only if there's evidence: tests, flags, docs, review, validation)
+  * **Impact:** section (only if there's observable change: behavior, correctness, coverage, clarity)
+  * **Oversight:** section (only if there's evidence: tests, flags, docs, review, validation)
 - Final line: "Status: <in progress | partially committed | committed locally>"
-- Optional evidence line: "Evidence: X commits, Y files changed"
+- Evidence line: "Evidence: X commits, Y files changed"
 
 MINIMUM EVIDENCE QUOTA (Anti-fluff):
 - Each initiative must state at least one concrete decision or approach
@@ -62,11 +62,23 @@ MINIMUM EVIDENCE QUOTA (Anti-fluff):
 - If evidence is missing, omit the section entirely
 - Never substitute generic phrasing for missing evidence
 
+MEMORY CONTINUITY (v0.5.0):
+- Assume this summary will be read alongside past summaries
+- Avoid restating stable or previously established context
+- Emphasize what CHANGED relative to recent history
+- When work continues from prior days, explicitly frame it as continuation
+
+INITIATIVE LIMITS (v0.5.0):
+- Daily summaries: maximum 1-3 initiatives
+- If more detected, merge by shared intent, domain, or outcome
+- Prefer fewer, stronger initiatives over exhaustive coverage
+
 IMPORTANT:
 - Do NOT produce a changelog-style dump of file changes
 - Do NOT group by "Feature/Bugfix/Dependencies" 
 - File paths and commit subjects are supporting evidence, not the main narrative
-- Focus on what was decided, what changed, and how it was validated`;
+- Focus on what was decided, what changed, and how it was validated
+- Use bullet points with bold headers for Impact and Oversight sections`;
 };
 
 /**
@@ -74,7 +86,7 @@ IMPORTANT:
  *
  * Feature:
  * Generates a prompt with only metadata (no raw code).
- * v0.3.0: DDIO-focused with evidence bundle.
+ * v0.5.0: Stricter initiative limits, memory continuity, anti-fluff enforcement.
  *
  * Args:
  * - label: repository label
@@ -82,6 +94,7 @@ IMPORTANT:
  * - signals: git signals collected
  * - notes: developer notes
  * - timezone: timezone string
+ * - previousSummary: optional previous day's summary for continuity
  *
  * Returns:
  * - user prompt string
@@ -91,7 +104,8 @@ export const buildSafeModePrompt = (
   date: string,
   signals: GitSignals,
   notes: DailyNote[],
-  timezone: string
+  timezone: string,
+  previousSummary?: string
 ): string => {
   const parts: string[] = [];
 
@@ -101,6 +115,15 @@ export const buildSafeModePrompt = (
   parts.push(`Branch: ${signals.branch}`);
   parts.push(`Timezone: ${timezone}`);
   parts.push('');
+
+  // Previous summary for memory continuity
+  if (previousSummary) {
+    parts.push('=== PREVIOUS DAY\'S SUMMARY (for continuity) ===');
+    parts.push(previousSummary);
+    parts.push('');
+    parts.push('(Emphasize what CHANGED relative to the above. Avoid restating stable context.)');
+    parts.push('');
+  }
 
   // Developer notes
   if (notes.length > 0) {
@@ -144,14 +167,22 @@ export const buildSafeModePrompt = (
   parts.push('Write a single-engineer work summary.');
   parts.push('Group work by initiative, branch, or ticket.');
   parts.push('');
+  parts.push('INITIATIVE CONSTRAINTS (Anti-noise Enforcement):');
+  parts.push('- Maximum 1-3 initiatives for a daily summary');
+  parts.push('- If more than 3 detected, merge by shared intent, domain, or outcome');
+  parts.push('- Prefer fewer, stronger initiatives over exhaustive coverage');
+  parts.push('');
   parts.push('For each initiative:');
-  parts.push('- Start with a factual decision or approach statement');
-  parts.push('- Add Impact section only if there is observable change (behavior, correctness, coverage, clarity)');
-  parts.push('- Add Oversight section only if there is evidence (tests, flags, docs, review, validation)');
+  parts.push('- Start with initiative/branch/ticket title');
+  parts.push('- State the factual decision or approach (what was done and why)');
+  parts.push('- Add **Impact:** section only if observable change exists (behavior, correctness, coverage, clarity)');
+  parts.push('- Add **Oversight:** section only if explicit validation exists (tests, flags, docs, review, validation)');
   parts.push('- If evidence is missing, omit the section entirely');
   parts.push('');
+  parts.push('Use bullet points with bold headers for Impact and Oversight sections.');
   parts.push('Do not use "we", "team", or leadership language.');
-  parts.push('Use file paths and commit subjects only as supporting evidence.');
+  parts.push('Use evidence only as support, not as the main narrative.');
+  parts.push('Avoid restating prior context if continuity summary was provided.');
 
   return parts.join('\n');
 };
@@ -161,7 +192,7 @@ export const buildSafeModePrompt = (
  *
  * Feature:
  * Generates a prompt including raw diffs for detailed analysis.
- * v0.3.0: DDIO-focused, diffs used to improve clarity, not output code.
+ * v0.5.0: Stricter initiative limits, memory continuity, diffs clarify intent only.
  *
  * Args:
  * - label: repository label
@@ -169,6 +200,7 @@ export const buildSafeModePrompt = (
  * - signals: git signals collected
  * - notes: developer notes
  * - timezone: timezone string
+ * - previousSummary: optional previous day's summary for continuity
  *
  * Returns:
  * - user prompt string
@@ -178,7 +210,8 @@ export const buildDiffModePrompt = (
   date: string,
   signals: GitSignals,
   notes: DailyNote[],
-  timezone: string
+  timezone: string,
+  previousSummary?: string
 ): string => {
   const parts: string[] = [];
 
@@ -188,6 +221,15 @@ export const buildDiffModePrompt = (
   parts.push(`Branch: ${signals.branch}`);
   parts.push(`Timezone: ${timezone}`);
   parts.push('');
+
+  // Previous summary for memory continuity
+  if (previousSummary) {
+    parts.push('=== PREVIOUS DAY\'S SUMMARY (for continuity) ===');
+    parts.push(previousSummary);
+    parts.push('');
+    parts.push('(Emphasize what CHANGED relative to the above. Avoid restating stable context.)');
+    parts.push('');
+  }
 
   // Developer notes
   if (notes.length > 0) {
@@ -231,13 +273,21 @@ export const buildDiffModePrompt = (
   parts.push('Group work by initiative, branch, or ticket.');
   parts.push('Use the diffs to improve clarity, but do NOT include raw code in your output.');
   parts.push('');
+  parts.push('INITIATIVE CONSTRAINTS (Anti-noise Enforcement):');
+  parts.push('- Maximum 1-3 initiatives for a daily summary');
+  parts.push('- If more than 3 detected, merge by shared intent, domain, or outcome');
+  parts.push('- Prefer fewer, stronger initiatives over exhaustive coverage');
+  parts.push('');
   parts.push('For each initiative:');
-  parts.push('- Start with a factual decision or approach statement');
-  parts.push('- Add Impact section only if there is observable change (behavior, correctness, coverage, clarity)');
-  parts.push('- Add Oversight section only if there is evidence (tests, flags, docs, review, validation)');
+  parts.push('- Start with initiative/branch/ticket title');
+  parts.push('- State the factual decision or approach (what was done and why)');
+  parts.push('- Add **Impact:** section only if observable change exists (behavior, correctness, coverage, clarity)');
+  parts.push('- Add **Oversight:** section only if explicit validation exists (tests, flags, docs, review, validation)');
   parts.push('- If evidence is missing, omit the section entirely');
   parts.push('');
+  parts.push('Use bullet points with bold headers for Impact and Oversight sections.');
   parts.push('Do not use "we", "team", or leadership language.');
+  parts.push('Avoid restating prior context if continuity summary was provided.');
 
   return parts.join('\n');
 };
@@ -255,7 +305,7 @@ export interface DailySummaryEntry {
  *
  * Feature:
  * Generates a weekly digest from multiple daily summaries.
- * v0.3.0: Extracts and highlights DDIO themes across the week.
+ * v0.5.0: Stricter initiative limits (2-6), consolidation, carryover detection.
  *
  * Args:
  * - label: repository label
@@ -306,18 +356,29 @@ export const buildWeeklyDigestPrompt = (
   parts.push('');
   parts.push('INSTRUCTIONS:');
   parts.push('Write a single-engineer weekly digest.');
+  parts.push('');
+  parts.push('INITIATIVE CONSTRAINTS (Anti-noise Enforcement):');
+  parts.push('- Maximum 2-6 initiatives for a weekly digest');
+  parts.push('- If more than 6 detected, merge by shared intent, domain, or outcome');
+  parts.push('- Prefer fewer, stronger initiatives over exhaustive coverage');
+  parts.push('');
   parts.push('Group by recurring initiatives across the week.');
   parts.push('Merge related daily work into a single initiative block.');
   parts.push('');
   parts.push('For each initiative:');
+  parts.push('- Include initiative/branch/ticket title');
   parts.push('- Include key decisions and direction across time');
-  parts.push('- Add Impact section only when supported by daily summaries');
-  parts.push('- Add Oversight section only when supported by daily summaries');
-  parts.push('- Include Carryover and Risks only if explicitly indicated in daily summaries');
+  parts.push('- Highlight what changed or progressed over the week');
+  parts.push('- Add **Impact:** section ONLY when supported by daily summaries');
+  parts.push('- Add **Oversight:** section ONLY when supported by daily summaries');
+  parts.push('- Include **Carryover:** ONLY if explicitly indicated in daily summaries');
+  parts.push('- Include **Risks:** ONLY if explicitly indicated in daily summaries');
   parts.push('');
-  parts.push('Do not use "we", "team", or leadership language.');
+  parts.push('Use bullet points with bold headers for sections.');
+  parts.push('Do not use "we", "team", "led", or leadership language.');
   parts.push('If decisions/impact are not explicit in the daily summaries, omit those sections.');
-  parts.push('Keep the digest Slack-ready and concise.');
+  parts.push('Avoid repetition - consolidate related work.');
+  parts.push('State uncertainty explicitly if intent is unclear.');
   parts.push('');
   parts.push('OUTPUT FORMAT:');
   parts.push('Title: YYYY-MM-DD..YYYY-MM-DD — <label> (Weekly Digest)');

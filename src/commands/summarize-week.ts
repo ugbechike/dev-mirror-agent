@@ -341,7 +341,7 @@ export const addSummarizeWeekCommand = (summarizeCommand: Command): void => {
       // Build weekly metadata
       const timezone = repo.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
       const weeklyMetadata: SummaryMetadata = {
-        version: '0.3.0',
+        version: '0.5.0',
         type: 'weekly',
         mode: 'safe',
         model: getSetting('model') || 'gpt-4o-mini',

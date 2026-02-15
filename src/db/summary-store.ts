@@ -207,3 +207,49 @@ export const getDailySummariesForWeek = (
 ): DailySummary[] => {
   return getSummariesInRange(repoId, fromDate, toDate, 'daily');
 };
+
+/**
+ * Gets the most recent daily summary before a given date.
+ *
+ * Feature:
+ * Retrieves the last daily summary before the target date for memory continuity.
+ * v0.5.0: Supports memory continuity by providing previous context.
+ *
+ * Args:
+ * - repoId: the repository UUID
+ * - beforeDate: target date (YYYY-MM-DD), exclusive
+ *
+ * Returns:
+ * - the most recent daily summary, or null if none found
+ */
+export const getMostRecentSummary = (
+  repoId: string,
+  beforeDate: string
+): DailySummary | null => {
+  const db = getDatabase();
+  const stmt = db.prepare(`
+    SELECT id, repo_id, summary_date, format, content, metadata_json, created_at
+    FROM daily_summaries
+    WHERE repo_id = ? AND summary_date < ?
+    ORDER BY summary_date DESC
+    LIMIT 1
+  `);
+  const row = stmt.get(repoId, beforeDate);
+  
+  if (!row) {
+    return null;
+  }
+  
+  // Filter to only daily summaries
+  try {
+    const summary = dailySummarySchema.parse(row);
+    const metadata = JSON.parse(summary.metadata_json);
+    if (metadata.type === 'daily') {
+      return summary;
+    }
+  } catch {
+    // Invalid metadata or not a daily summary
+  }
+  
+  return null;
+};

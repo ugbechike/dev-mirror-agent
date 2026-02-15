@@ -36,5 +36,14 @@ coverage/
 
 #devmirror-0.x.x
 devmirror-0.2.0.tgz
+devmirror-0.3.0.tgz
+devmirror-0.4.0.tgz
+devmirror-0.5.0.tgz
+devmirror-0.5.1.tgz
+devmirror-0.5.2.tgz
+devmirror-0.5.3.tgz
+devmirror-0.5.4.tgz
+devmirror-0.5.5.tgz
 
-docs/
+#build-prompts
+build-prompt/

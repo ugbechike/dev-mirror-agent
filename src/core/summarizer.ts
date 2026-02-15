@@ -18,6 +18,8 @@ import { formatSummary } from './formatter.js';
 
 /**
  * Summarization options.
+ * 
+ * v0.5.0: Added previousSummary for memory continuity.
  */
 export interface SummarizerOptions {
   label: string;
@@ -30,6 +32,7 @@ export interface SummarizerOptions {
   model?: string;
   timezone: string;
   backfilled?: boolean;
+  previousSummary?: string;
 }
 
 /**
@@ -56,11 +59,12 @@ export interface SummarizerResult {
  * - Automatically chooses safe or diff mode based on options
  * - Enforces max diff size limits
  * - Handles errors gracefully
+ * - v0.5.0: Supports memory continuity via previousSummary
  */
 export const summarize = async (
   options: SummarizerOptions
 ): Promise<SummarizerResult> => {
-  const { label, date, signals, notes, diffMode, maxDiffKb, format, model, timezone, backfilled } = options;
+  const { label, date, signals, notes, diffMode, maxDiffKb, format, model, timezone, backfilled, previousSummary } = options;
 
   // Calculate diff sizes
   const unstagedSize = Buffer.byteLength(signals.unstagedDiff, 'utf-8') / 1024;
@@ -73,14 +77,14 @@ export const summarize = async (
   let mode: 'safe' | 'diff';
 
   if (diffMode && totalDiffSize <= maxDiffKb) {
-    userPrompt = buildDiffModePrompt(label, date, signals, notes, timezone);
+    userPrompt = buildDiffModePrompt(label, date, signals, notes, timezone, previousSummary);
     mode = 'diff';
   } else {
     if (diffMode && totalDiffSize > maxDiffKb) {
       console.log(`\n⚠ Diff size (${totalDiffSize.toFixed(2)} KB) exceeds limit (${maxDiffKb} KB)`);
       console.log('Falling back to safe mode...\n');
     }
-    userPrompt = buildSafeModePrompt(label, date, signals, notes, timezone);
+    userPrompt = buildSafeModePrompt(label, date, signals, notes, timezone, previousSummary);
     mode = 'safe';
   }
 
@@ -91,9 +95,9 @@ export const summarize = async (
   // Compute day boundary (midnight of the given date)
   const dayBoundaryIso = `${date}T00:00:00`;
 
-  // Build v0.3.0 metadata with evidence bundle
+  // Build v0.5.0 metadata with evidence bundle
   const metadata: SummaryMetadata = {
-    version: '0.3.0',
+    version: '0.5.0',
     type: 'daily',
     mode,
     model: model || 'gpt-4o-mini',
