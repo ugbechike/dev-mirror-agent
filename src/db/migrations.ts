@@ -17,7 +17,7 @@ import { getDatabase } from './sqlite.js';
  * Runs all database migrations.
  *
  * Feature:
- * Creates the complete database schema for DevMirror Agent.
+ * Creates the complete database schema for DevMirror CLI.
  *
  * Notes:
  * - Safe to run multiple times (uses IF NOT EXISTS)

@@ -65,4 +65,4 @@ So in diff mode, **raw source code changes are sent to OpenAI.** Use diff mode o
 
 ## Questions
 
-If you have questions about privacy or data handling, please open an issue at [https://github.com/ugbechike/dev-mirror-agent/issues](https://github.com/ugbechike/dev-mirror-agent/issues).
+If you have questions about privacy or data handling, please open an issue at [https://github.com/ugbechike/dev-mirror-cli/issues](https://github.com/ugbechike/dev-mirror-cli/issues).

@@ -2,7 +2,7 @@
  * Init command implementation.
  *
  * Feature:
- * Registers a local git repository for tracking with DevMirror Agent.
+ * Registers a local git repository for tracking with DevMirror CLI.
  *
  * Notes:
  * - Validates that the path is a git repository

@@ -1,7 +1,7 @@
 ---
 alwaysApply: true
 ---
-# DevMirror Agent – Cursor Engineering Rules
+# DevMirror CLI – Cursor Engineering Rules
 
 You are acting as an **expert Principal Engineer** building a production-quality, npm-distributed CLI tool used by professional engineers in real client environments.
 
