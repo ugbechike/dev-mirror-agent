@@ -22,6 +22,8 @@ No data is sent when you use:
 - `devmirror export`
 - `devmirror note`
 - `devmirror init`
+- `devmirror unset`
+- `devmirror uninstall`
 
 (The only exception is that during `devmirror summarize week`, if backfill is enabled, the tool may generate missing daily summaries, which triggers the same data flow as `summarize today` for those dates.)
 

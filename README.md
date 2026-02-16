@@ -4,7 +4,7 @@
 
 A professional-grade tool that transforms git history into paste-ready engineering updates safe for performance reviews, manager sync-ups, and long-term recall.
 
-## What's New in v0.5.0
+## What's New in v0.5.x
 
 - **Dashboard UI**: Local web interface for browsing 6-12 months of summaries
 - **Memory Continuity**: Summaries reference previous days to emphasize change over time
@@ -224,6 +224,23 @@ Commands:
 ### `devmirror doctor`
 Run health checks and validate setup.
 
+### `devmirror unset <key>`
+Remove a saved configuration value.
+
+Currently supported keys:
+- `openai_api_key` — Removes the stored API key from `~/.config/devmirror/credentials`
+
+After unsetting, you can reconfigure via the `OPENAI_API_KEY` environment variable or `devmirror config set openai_api_key`.
+
+### `devmirror uninstall`
+Remove global config and display package manager commands to uninstall the CLI.
+
+This command:
+1. Deletes the global config directory (`~/.config/devmirror/`)
+2. Prints the appropriate uninstall command for npm, pnpm, and yarn
+
+**Note:** Project-local data (`.devmirror/` directories) is not removed. Delete those manually if needed.
+
 ## Privacy Modes
 
 ### Safe Mode (Default)
@@ -348,7 +365,7 @@ Implemented JWT-based authentication to replace session cookies. Chose this appr
 
 **Oversight:**
 - Added unit tests covering token validation, expiration, and malformed token scenarios
-- Security review completed with team lead
+- Security review completed before merge
 
 Status: partially committed
 Evidence: 8 commits, 12 files changed
