@@ -417,21 +417,30 @@ const getWeekStart = (date) => {
 };
 
 /**
- * Escapes HTML to prevent XSS.
+ * Escapes HTML to prevent XSS. Escapes &, <, >, ", ' for safe use in
+ * both element content and attribute values (e.g. data-content="...").
  */
 const escapeHtml = (text) => {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 };
 
 /**
- * Unescapes HTML.
+ * Unescapes HTML by reversing escapeHtml replacements.
+ * Order matters: &amp; must be replaced last so that sequences like
+ * &amp;quot; correctly decode to " (not &quot;).
  */
 const unescapeHtml = (html) => {
-  const div = document.createElement('div');
-  div.innerHTML = html;
-  return div.textContent;
+  return String(html)
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#039;/g, "'");
 };
 
 /**

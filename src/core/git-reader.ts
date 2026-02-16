@@ -7,11 +7,11 @@
  *
  * Notes:
  * - All operations are read-only
- * - Uses child_process.execSync for git commands
+ * - Uses child_process.execFileSync for git commands (no shell, safe args)
  * - Returns empty strings/arrays on errors (graceful degradation)
  */
 
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
 import { resolve } from 'path';
 
 /**
@@ -58,6 +58,11 @@ export interface GitCommit {
   date: string;
 }
 
+/** Optional exec options (e.g. custom env for timezone). */
+interface ExecGitOptions {
+  env?: NodeJS.ProcessEnv;
+}
+
 /**
  * Executes a git command in the specified repository.
  *
@@ -66,24 +71,32 @@ export interface GitCommit {
  *
  * Args:
  * - repoPath: absolute path to repository
- * - command: git command to run (without 'git' prefix)
+ * - args: git arguments (e.g. ['rev-parse', '--abbrev-ref', 'HEAD'])
+ * - options: optional overrides (e.g. env for TZ when date filtering by timezone)
  *
  * Returns:
  * - command output as string, or empty string on error
  *
  * Notes:
+ * - Uses execFileSync to avoid shell interpretation (prevents command injection)
  * - Gracefully handles errors (returns empty string)
  * - Trims whitespace from output
+ * - When options.env is provided, merges with process.env for child process
  */
-const execGit = (repoPath: string, command: string): string => {
+const execGit = (
+  repoPath: string,
+  args: string[],
+  options?: ExecGitOptions
+): string => {
   try {
-    const output = execSync(`git ${command}`, {
+    const output = execFileSync('git', args, {
       cwd: repoPath,
       encoding: 'utf-8',
       stdio: ['pipe', 'pipe', 'pipe'],
+      ...(options?.env && { env: { ...process.env, ...options.env } }),
     });
     return output.trim();
-  } catch (error) {
+  } catch {
     return '';
   }
 };
@@ -101,7 +114,7 @@ const execGit = (repoPath: string, command: string): string => {
  * - branch name, or 'unknown' if detached HEAD or error
  */
 export const getCurrentBranch = (repoPath: string): string => {
-  const branch = execGit(repoPath, 'rev-parse --abbrev-ref HEAD');
+  const branch = execGit(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD']);
   return branch || 'unknown';
 };
 
@@ -118,7 +131,7 @@ export const getCurrentBranch = (repoPath: string): string => {
  * - diff output, or empty string if no changes
  */
 export const getUnstagedDiff = (repoPath: string): string => {
-  return execGit(repoPath, 'diff');
+  return execGit(repoPath, ['diff']);
 };
 
 /**
@@ -134,7 +147,7 @@ export const getUnstagedDiff = (repoPath: string): string => {
  * - diff output, or empty string if no changes
  */
 export const getStagedDiff = (repoPath: string): string => {
-  return execGit(repoPath, 'diff --cached');
+  return execGit(repoPath, ['diff', '--cached']);
 };
 
 /**
@@ -154,17 +167,18 @@ export const getStagedDiff = (repoPath: string): string => {
  * - Includes hash, subject, author, and date
  */
 export const getTodayCommits = (repoPath: string): GitCommit[] => {
-  const output = execGit(
-    repoPath,
-    'log --since=midnight --pretty=format:"%H|%s|%an|%ai"'
-  );
+  const output = execGit(repoPath, [
+    'log',
+    '--since=midnight',
+    '--pretty=format:%H%x00%s%x00%an%x00%ai',
+  ]);
 
   if (!output) {
     return [];
   }
 
   return output.split('\n').map((line) => {
-    const [hash, subject, author, date] = line.split('|');
+    const [hash, subject, author, date] = line.split('\x00');
     return { hash, subject, author, date };
   });
 };
@@ -182,8 +196,8 @@ export const getTodayCommits = (repoPath: string): GitCommit[] => {
  * - array of file paths, or empty array if none
  */
 export const getChangedFiles = (repoPath: string): string[] => {
-  const unstaged = execGit(repoPath, 'diff --name-only');
-  const staged = execGit(repoPath, 'diff --cached --name-only');
+  const unstaged = execGit(repoPath, ['diff', '--name-only']);
+  const staged = execGit(repoPath, ['diff', '--cached', '--name-only']);
 
   const files = new Set<string>();
 
@@ -211,8 +225,8 @@ export const getChangedFiles = (repoPath: string): string[] => {
  * - diff stat output, or empty string if no changes
  */
 export const getDiffStats = (repoPath: string): string => {
-  const unstaged = execGit(repoPath, 'diff --stat');
-  const staged = execGit(repoPath, 'diff --cached --stat');
+  const unstaged = execGit(repoPath, ['diff', '--stat']);
+  const staged = execGit(repoPath, ['diff', '--cached', '--stat']);
 
   const parts: string[] = [];
   if (unstaged) parts.push('Unstaged:\n' + unstaged);
@@ -240,8 +254,8 @@ export const getDiffStats = (repoPath: string): string => {
  * - Binary files show as 0/0
  */
 export const getNumStats = (repoPath: string): FileStats[] => {
-  const unstagedOutput = execGit(repoPath, 'diff --numstat');
-  const stagedOutput = execGit(repoPath, 'diff --cached --numstat');
+  const unstagedOutput = execGit(repoPath, ['diff', '--numstat']);
+  const stagedOutput = execGit(repoPath, ['diff', '--cached', '--numstat']);
 
   const statsMap = new Map<string, FileStats>();
 
@@ -347,7 +361,7 @@ export const collectGitSignals = (repoPath: string): GitSignals => {
  * Args:
  * - repoPath: absolute path to repository
  * - date: target date in YYYY-MM-DD format
- * - timezone: timezone string (e.g. 'America/New_York')
+ * - timezone: timezone for interpreting --since/--until (e.g. 'America/New_York')
  *
  * Returns:
  * - git signals for the specified date (no working tree diffs)
@@ -361,24 +375,31 @@ export const collectGitSignals = (repoPath: string): GitSignals => {
 export const collectGitSignalsForDate = (
   repoPath: string,
   date: string,
-  _timezone: string
+  timezone: string
 ): GitSignals => {
   const absolutePath = resolve(repoPath);
 
-  // Parse date and compute day boundaries in local timezone
+  // Parse date and compute day boundaries; TZ env makes git interpret in that zone
   const dayStart = `${date}T00:00:00`;
   const dayEnd = `${date}T23:59:59`;
+  const envWithTz = { env: { TZ: timezone } };
 
-  // Get commits for the specific date
+  // Get commits for the specific date (TZ env ensures day boundaries match timezone)
   const output = execGit(
     absolutePath,
-    `log --since="${dayStart}" --until="${dayEnd}" --pretty=format:"%H|%s|%an|%ai"`
+    [
+      'log',
+      '--since=' + dayStart,
+      '--until=' + dayEnd,
+      '--pretty=format:%H%x00%s%x00%an%x00%ai',
+    ],
+    envWithTz
   );
 
   const commits: GitCommit[] = [];
   if (output) {
     output.split('\n').forEach((line) => {
-      const [hash, subject, author, commitDate] = line.split('|');
+      const [hash, subject, author, commitDate] = line.split('\x00');
       commits.push({ hash, subject, author, date: commitDate });
     });
   }
@@ -403,10 +424,11 @@ export const collectGitSignalsForDate = (
   const firstCommit = commits[commits.length - 1].hash;
   const lastCommit = commits[0].hash;
 
-  const numstatOutput = execGit(
-    absolutePath,
-    `diff ${firstCommit}^..${lastCommit} --numstat`
-  );
+  const numstatOutput = execGit(absolutePath, [
+    'diff',
+    firstCommit + '^..' + lastCommit,
+    '--numstat',
+  ]);
 
   const fileStats: FileStats[] = [];
   if (numstatOutput) {

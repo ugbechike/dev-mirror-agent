@@ -15,23 +15,7 @@ import { resolve } from 'path';
 import { runMigrations } from '../db/migrations.js';
 import { getRepoByPath } from '../db/repo-store.js';
 import { createNote } from '../db/note-store.js';
-
-/**
- * Gets today's date in YYYY-MM-DD format.
- *
- * Feature:
- * Returns the current date in the format used by the database.
- *
- * Returns:
- * - date string in YYYY-MM-DD format
- */
-const getTodayDate = (): string => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
+import { getTodayDate } from '../core/date-utils.js';
 
 /**
  * Creates the note command.

@@ -12,7 +12,7 @@
 
 import type { GitSignals } from './git-reader.js';
 import type { DailyNote, SummaryMetadata } from '../types/zod-schemas.js';
-import { generateSummary } from '../llm/openai-client.js';
+import { generateSummary, DEFAULT_MODEL } from '../llm/openai-client.js';
 import { getSystemPrompt, buildSafeModePrompt, buildDiffModePrompt } from '../llm/prompts.js';
 import { formatSummary } from './formatter.js';
 
@@ -100,7 +100,7 @@ export const summarize = async (
     version: '0.5.0',
     type: 'daily',
     mode,
-    model: model || 'gpt-4o-mini',
+    model: model || DEFAULT_MODEL,
     branch: signals.branch,
     timezone,
     generated_at_iso: new Date().toISOString(),

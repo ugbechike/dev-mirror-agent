@@ -15,26 +15,8 @@ import { resolve } from 'path';
 import { runMigrations } from '../db/migrations.js';
 import { getRepoByPath } from '../db/repo-store.js';
 import { getSummariesInRange } from '../db/summary-store.js';
+import { formatDate } from '../core/date-utils.js';
 import type { SummaryMetadata } from '../types/zod-schemas.js';
-
-/**
- * Gets date in YYYY-MM-DD format.
- *
- * Feature:
- * Formats a Date object as YYYY-MM-DD.
- *
- * Args:
- * - date: Date object
- *
- * Returns:
- * - date string in YYYY-MM-DD format
- */
-const formatDate = (date: Date): string => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
 
 /**
  * Gets date 30 days ago.

@@ -15,10 +15,11 @@
 
 import Database from 'better-sqlite3';
 import { join } from 'path';
-import { mkdirSync, existsSync } from 'fs';
+import { mkdirSync, existsSync, chmodSync } from 'fs';
 
 let dbInstance: Database.Database | null = null;
 let currentDbPath: string | null = null;
+let exitHandlerRegistered = false;
 
 /**
  * Gets the path to the SQLite database file.
@@ -47,7 +48,8 @@ export const getDatabasePath = (projectPath?: string): string => {
   if (!existsSync(devmirrorDir)) {
     mkdirSync(devmirrorDir, { recursive: true });
   }
-  
+  chmodSync(devmirrorDir, 0o700);
+
   return join(devmirrorDir, 'data.db');
 };
 
@@ -84,12 +86,18 @@ export const getDatabase = (projectPath?: string): Database.Database => {
 
   currentDbPath = dbPath;
   dbInstance = new Database(dbPath);
+  chmodSync(dbPath, 0o600);
 
   // Enable foreign keys
   dbInstance.pragma('foreign_keys = ON');
 
   // Enable WAL mode for better concurrency
   dbInstance.pragma('journal_mode = WAL');
+
+  if (!exitHandlerRegistered) {
+    process.on('exit', closeDatabase);
+    exitHandlerRegistered = true;
+  }
 
   return dbInstance;
 };

@@ -17,25 +17,9 @@ import { getRepoByPath } from '../db/repo-store.js';
 import { getNotesByDate } from '../db/note-store.js';
 import { createSummary, getMostRecentSummary } from '../db/summary-store.js';
 import { collectGitSignals } from '../core/git-reader.js';
+import { getTodayDate } from '../core/date-utils.js';
 import { summarize as generateDailySummary } from '../core/summarizer.js';
 import { getSetting } from '../db/settings-store.js';
-
-/**
- * Gets today's date in YYYY-MM-DD format.
- *
- * Feature:
- * Returns the current date in the format used by the database.
- *
- * Returns:
- * - date string in YYYY-MM-DD format
- */
-const getTodayDate = (): string => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
 
 /**
  * Creates the summarize today command.

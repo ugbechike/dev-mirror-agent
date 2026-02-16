@@ -187,7 +187,8 @@ export const createInitCommand = (): Command => {
         // Check for API key
         const { getOpenAiApiKey } = await import('../db/settings-store.js');
         const { saveApiKey } = await import('../db/credentials-store.js');
-        const { maskApiKey, isValidApiKeyFormat } = await import('../core/key-masker.js');
+        const { maskApiKey } = await import('../core/key-masker.js');
+        const { isValidKeyFormat } = await import('../core/key-validator.js');
 
         const apiKey = getOpenAiApiKey();
 
@@ -200,7 +201,7 @@ export const createInitCommand = (): Command => {
           if (shouldSetup.toLowerCase() !== 'n') {
             const keyInput = await prompt('Enter your OpenAI API key: ');
             
-            if (keyInput && isValidApiKeyFormat(keyInput.trim())) {
+            if (keyInput && isValidKeyFormat(keyInput.trim())) {
               saveApiKey(keyInput.trim());
               console.log(`\n✓ API key saved to ~/.config/devmirror/credentials\n`);
             } else {

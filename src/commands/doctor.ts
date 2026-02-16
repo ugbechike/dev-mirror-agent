@@ -23,7 +23,8 @@ import { runMigrations } from '../db/migrations.js';
 import { getDatabasePath } from '../db/sqlite.js';
 import { getRepoByPath } from '../db/repo-store.js';
 import { getOpenAiApiKey } from '../db/settings-store.js';
-import { maskApiKey, isValidApiKeyFormat } from '../core/key-masker.js';
+import { maskApiKey } from '../core/key-masker.js';
+import { isValidKeyFormat } from '../core/key-validator.js';
 
 /**
  * Creates the doctor command.
@@ -101,7 +102,7 @@ export const createDoctorCommand = (): Command => {
       const apiKey = getOpenAiApiKey();
       if (apiKey) {
         const source = process.env.OPENAI_API_KEY ? 'environment' : 'global config (~/.config/devmirror/)';
-        const isValid = isValidApiKeyFormat(apiKey);
+        const isValid = isValidKeyFormat(apiKey);
         
         if (isValid) {
           console.log('✓ OpenAI API Key: Configured');

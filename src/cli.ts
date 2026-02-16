@@ -13,6 +13,8 @@
  * - Provides graceful error handling for uncaught errors
  */
 
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { Command } from 'commander';
 import dotenv from 'dotenv';
 import { createConfigCommand } from './commands/config.js';
@@ -30,12 +32,16 @@ import { createUninstallCommand } from './commands/uninstall.js';
 // Load environment variables
 dotenv.config();
 
+const packageJson = JSON.parse(
+  readFileSync(join(__dirname, '..', 'package.json'), 'utf-8')
+) as { version: string };
+
 const program = new Command();
 
 program
   .name('devmirror')
   .description('Engineering memory infrastructure - local-first CLI for generating credible daily and weekly summaries from git signals')
-  .version('0.5.0');
+  .version(packageJson.version);
 
 // Phase 1 commands
 program.addCommand(createConfigCommand());

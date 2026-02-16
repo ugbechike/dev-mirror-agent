@@ -17,7 +17,7 @@ import { getSetting } from '../db/settings-store.js';
 /**
  * Default OpenAI model for summarization.
  */
-const DEFAULT_MODEL = 'gpt-4o-mini';
+export const DEFAULT_MODEL = 'gpt-4o-mini';
 
 /**
  * Gets the configured OpenAI model.
@@ -71,6 +71,7 @@ const createClient = (): OpenAI => {
  * - systemPrompt: system instructions
  * - userPrompt: user message with data to summarize
  * - model: optional model override
+ * - maxTokens: optional token limit (default 1000 for daily, use 2500+ for weekly digest)
  *
  * Returns:
  * - generated summary text
@@ -83,7 +84,8 @@ const createClient = (): OpenAI => {
 export const generateSummary = async (
   systemPrompt: string,
   userPrompt: string,
-  model?: string
+  model?: string,
+  maxTokens?: number
 ): Promise<string> => {
   const client = createClient();
   const modelToUse = model || getModel();
@@ -96,7 +98,7 @@ export const generateSummary = async (
         { role: 'user', content: userPrompt },
       ],
       temperature: 0.3,
-      max_tokens: 1000,
+      max_tokens: maxTokens ?? 1000,
     });
 
     const content = response.choices[0]?.message?.content;

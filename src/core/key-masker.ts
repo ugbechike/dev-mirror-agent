@@ -44,34 +44,3 @@ export const maskApiKey = (apiKey: string): string => {
   
   return `****${lastFour}`;
 };
-
-/**
- * Checks if an API key appears to be valid format.
- *
- * Feature:
- * Basic validation of API key format without making API calls.
- *
- * Args:
- * - apiKey: the API key to validate
- *
- * Returns:
- * - true if the key looks valid, false otherwise
- *
- * Notes:
- * - Only checks format, not actual validity with OpenAI
- * - OpenAI keys typically start with "sk-" and are 40+ characters
- */
-export const isValidApiKeyFormat = (apiKey: string): boolean => {
-  if (!apiKey || typeof apiKey !== 'string') {
-    return false;
-  }
-
-  const trimmed = apiKey.trim();
-  
-  // OpenAI keys are typically 40+ characters and start with sk-
-  if (trimmed.startsWith('sk-') && trimmed.length >= 20) {
-    return true;
-  }
-
-  return false;
-};

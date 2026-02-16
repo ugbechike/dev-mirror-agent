@@ -18,31 +18,13 @@ import { getRepoByPath } from '../db/repo-store.js';
 import { getDailySummariesForWeek, createSummary } from '../db/summary-store.js';
 import { collectGitSignalsForDate } from '../core/git-reader.js';
 import { summarize as generateDailySummary } from '../core/summarizer.js';
-import { generateSummary } from '../llm/openai-client.js';
+import { generateSummary, DEFAULT_MODEL } from '../llm/openai-client.js';
 import { getSystemPrompt, buildWeeklyDigestPrompt, type DailySummaryEntry } from '../llm/prompts.js';
 import { formatSummary } from '../core/formatter.js';
+import { formatDate } from '../core/date-utils.js';
 import { getSetting } from '../db/settings-store.js';
 import type { SummaryMetadata } from '../types/zod-schemas.js';
 import * as readline from 'readline';
-
-/**
- * Gets date in YYYY-MM-DD format.
- *
- * Feature:
- * Formats a Date object as YYYY-MM-DD.
- *
- * Args:
- * - date: Date object
- *
- * Returns:
- * - date string in YYYY-MM-DD format
- */
-const formatDate = (date: Date): string => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
 
 /**
  * Generates date range for last N days ending today.
@@ -336,7 +318,7 @@ export const addSummarizeWeekCommand = (summarizeCommand: Command): void => {
         topPaths
       );
 
-      const weeklyContent = await generateSummary(systemPrompt, userPrompt, getSetting('model') || undefined);
+      const weeklyContent = await generateSummary(systemPrompt, userPrompt, getSetting('model') || undefined, 2500);
 
       // Build weekly metadata
       const timezone = repo.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -344,7 +326,7 @@ export const addSummarizeWeekCommand = (summarizeCommand: Command): void => {
         version: '0.5.0',
         type: 'weekly',
         mode: 'safe',
-        model: getSetting('model') || 'gpt-4o-mini',
+        model: getSetting('model') || DEFAULT_MODEL,
         branch: 'N/A',
         timezone,
         generated_at_iso: new Date().toISOString(),

@@ -162,6 +162,19 @@ export const getSummariesInRange = (
   type?: 'daily' | 'weekly'
 ): DailySummary[] => {
   const db = getDatabase();
+
+  if (type) {
+    const stmt = db.prepare(`
+      SELECT id, repo_id, summary_date, format, content, metadata_json, created_at
+      FROM daily_summaries
+      WHERE repo_id = ? AND summary_date >= ? AND summary_date <= ?
+        AND json_extract(metadata_json, '$.type') = ?
+      ORDER BY summary_date ASC, created_at DESC
+    `);
+    const rows = stmt.all(repoId, fromDate, toDate, type);
+    return rows.map((row) => dailySummarySchema.parse(row));
+  }
+
   const stmt = db.prepare(`
     SELECT id, repo_id, summary_date, format, content, metadata_json, created_at
     FROM daily_summaries
@@ -169,21 +182,7 @@ export const getSummariesInRange = (
     ORDER BY summary_date ASC, created_at DESC
   `);
   const rows = stmt.all(repoId, fromDate, toDate);
-  const summaries = rows.map((row) => dailySummarySchema.parse(row));
-
-  // Filter by type if specified
-  if (type) {
-    return summaries.filter((summary) => {
-      try {
-        const metadata = JSON.parse(summary.metadata_json);
-        return metadata.type === type;
-      } catch {
-        return false;
-      }
-    });
-  }
-
-  return summaries;
+  return rows.map((row) => dailySummarySchema.parse(row));
 };
 
 /**
