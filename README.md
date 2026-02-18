@@ -13,6 +13,7 @@ A professional-grade tool that transforms git history into paste-ready engineeri
 - **Stricter Narrative**: Single-engineer perspective, no team/leadership inflation
 - **Initiative Limits**: 1-3 initiatives for daily, 2-6 for weekly (anti-noise enforcement)
 - **Performance Optimized**: Database indexes for fast dashboard queries
+- **v0.5.7**: Optional Cursor hooks (prompt/secrets, shell guardrails, audit on install) and GitHub Actions CI (npm ci, build, test, audit)
 
 ## Features
 
@@ -425,6 +426,14 @@ Evidence: 42 commits, 87 files changed
 
 ## Upgrading
 
+### From 0.5.6 to 0.5.7
+
+**New:**
+- Optional Cursor hooks in `.cursor/hooks.json` and `.cursor/scripts/` (prompt secret check, shell guardrails, audit on install, credentials-file read block)
+- GitHub Actions CI (`.github/workflows/ci.yml`) for build, test, and npm audit
+
+**No Breaking Changes:** Same commands and behavior; hooks and CI are additive for contributors.
+
 ### From 0.4.x to 0.5.0
 
 **New Features:**
@@ -461,6 +470,26 @@ If you used version 0.1.x:
 2. Remove any `.env` files with API keys: `rm .env`
 3. Reinitialize each project: `devmirror init`
 4. Reconfigure API key in each project or use environment variable
+
+## Development
+
+### Cursor Hooks (optional)
+
+This repository includes optional [Cursor hooks](https://cursor.com/docs/agent/hooks) in [`.cursor/hooks.json`](.cursor/hooks.json) and [`.cursor/scripts/`](.cursor/scripts/) as guardrails when using Cursor in this project:
+
+- **beforeSubmitPrompt** — Blocks submitting a prompt if it contains an OpenAI-style API key (`sk-...`) or the credentials path, to avoid leaking secrets into chat.
+- **beforeShellExecution** — Blocks reading the devmirror credentials file from the shell; blocks `npm publish` / `pnpm publish` / `yarn publish` (run publish manually if intended); on `npm install` / `pnpm add` / `yarn add`, runs `npm audit --audit-level=high` and denies if high/critical vulnerabilities are reported.
+- **beforeReadFile** — Blocks the agent from reading the devmirror credentials file (`~/.config/devmirror/credentials`).
+
+Hooks run only inside Cursor and are for contributor safety; they are optional. The scripts are readable—review them before use. Scripts are written for macOS/Linux; on Windows you may need to disable hooks or use WSL. Changes to `.cursor/hooks.json` or scripts in a PR are reviewed like any other code.
+
+### CI
+
+GitHub Actions run on push and pull requests to `main`/`master` (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)):
+
+- **Checkout** → **Setup Node** (v18, npm cache) → **npm ci** (lockfile must be present and in sync) → **Build** → **Test** → **npm audit --audit-level=high**.
+
+So the lockfile is enforced via `npm ci`, and high/critical vulnerabilities fail the workflow.
 
 ## Contributing
 

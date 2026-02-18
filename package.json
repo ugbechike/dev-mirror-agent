@@ -1,6 +1,6 @@
 {
   "name": "devmirror",
-  "version": "0.5.6",
+  "version": "0.5.7",
   "description": "Local-first engineering memory CLI that transforms git signals into credible daily and weekly performance-ready summaries (BYOK LLM).",
   "main": "dist/cli.js",
   "bin": {

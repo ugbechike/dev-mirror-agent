@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeSubmitPrompt": [
+      { "command": "./.cursor/scripts/check-prompt-no-secrets.sh", "timeout": 5 }
+    ],
+    "beforeShellExecution": [
+      { "command": "./.cursor/scripts/block-credentials-read.sh", "timeout": 5, "matcher": "cat|open|type|Get-Content" },
+      { "command": "./.cursor/scripts/block-publish.sh", "timeout": 5, "matcher": "npm publish|pnpm publish|yarn publish" },
+      { "command": "./.cursor/scripts/audit-on-install.sh", "timeout": 30, "matcher": "npm install|pnpm add|yarn add" }
+    ],
+    "beforeReadFile": [
+      { "command": "./.cursor/scripts/block-credentials-file-read.sh", "timeout": 3 }
+    ]
+  }
+}
