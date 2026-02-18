@@ -40,7 +40,7 @@ const program = new Command();
 
 program
   .name('devmirror')
-  .description('Engineering memory infrastructure - local-first CLI for generating credible daily and weekly summaries from git signals')
+  .description('Local-first engineering memory CLI that transforms git signals into credible daily and weekly performance-ready summaries (BYOK LLM).')
   .version(packageJson.version);
 
 // Phase 1 commands

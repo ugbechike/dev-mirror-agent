@@ -1,8 +1,10 @@
 # DevMirror CLI
 
-**Engineering Memory Infrastructure** - Local-first CLI for generating credible daily and weekly summaries from git signals.
+Local-first engineering memory CLI that transforms git signals into credible daily and weekly performance-ready summaries (BYOK LLM).
 
 A professional-grade tool that transforms git history into paste-ready engineering updates safe for performance reviews, manager sync-ups, and long-term recall.
+
+> Maintained at [ugbechike/dev-mirror-cli](https://github.com/ugbechike/dev-mirror-cli). This is a fresh implementation and is not affiliated with any prior packages that used the `devmirror` name.
 
 ## What's New in v0.5.x
 
