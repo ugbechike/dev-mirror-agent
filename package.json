@@ -1,7 +1,7 @@
 {
   "name": "devmirror",
-  "version": "0.5.7",
-  "description": "Local-first engineering memory CLI that transforms git signals into credible daily and weekly performance-ready summaries (BYOK LLM).",
+  "version": "0.5.9",
+  "description": "Local-first engineering memory CLI that transforms git signals into credible daily and weekly performance-ready summaries plus a System Mirror UI for understanding, refactoring, and safely guiding AI agents through your codebase (BYOK LLM).",
   "main": "dist/cli.js",
   "bin": {
     "devmirror": "dist/cli.js"
@@ -14,7 +14,7 @@
   ],
   "scripts": {
     "build": "tsc && npm run copy-static",
-    "copy-static": "mkdir -p dist/dashboard/static && cp src/dashboard/static/* dist/dashboard/static/",
+    "copy-static": "mkdir -p dist/dashboard/static dist/visualize-ui/static dist/flow-ui/static && cp src/dashboard/static/* dist/dashboard/static/ && cp src/visualize-ui/static/* dist/visualize-ui/static/ && cp src/flow-ui/static/* dist/flow-ui/static/",
     "dev": "ts-node src/cli.ts",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -30,7 +30,14 @@
     "engineering-memory",
     "standup",
     "openai",
-    "weekly-summary"
+    "weekly-summary",
+    "system-mirror",
+    "code-visualization",
+    "ai-agents",
+    "refactor",
+    "application-flow",
+    "user-journey",
+    "flow-map"
   ],
   "author": "John Ugbe (https://github.com/ugbechike/dev-mirror-cli)",
   "license": "MIT",
