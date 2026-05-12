@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DevMirror — Flow Map</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1>DevMirror <span class="muted">·</span> Flow Map</h1>
+      <p class="subtitle" id="project-subtitle">Loading project…</p>
+    </div>
+    <div class="topbar-right">
+      <div class="legend" aria-label="Confidence legend">
+        <span class="dot dot-high"></span> High
+        <span class="dot dot-medium"></span> Medium
+        <span class="dot dot-low"></span> Low
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="pane pane-flows" aria-label="Flows">
+      <header class="pane-header">
+        <h2>Flows</h2>
+        <span id="flow-count" class="muted"></span>
+      </header>
+      <div class="filters">
+        <button class="filter-button active" data-filter="all">All</button>
+        <button class="filter-button" data-filter="user-interaction">User</button>
+        <button class="filter-button" data-filter="lifecycle">Lifecycle</button>
+        <button class="filter-button" data-filter="system-service">Service</button>
+      </div>
+      <div id="flow-list" class="flow-list">
+        <div class="empty">Loading…</div>
+      </div>
+    </section>
+
+    <section class="pane pane-canvas" aria-label="Flow canvas">
+      <header class="pane-header">
+        <h2 id="canvas-title">Flow Canvas</h2>
+        <span class="muted" id="canvas-hint">Click a flow to see its steps</span>
+      </header>
+      <div id="canvas" class="canvas"></div>
+    </section>
+
+    <section class="pane pane-details" aria-label="Details">
+      <header class="pane-header">
+        <h2>Details</h2>
+        <span class="muted">Click a flow or step</span>
+      </header>
+      <div id="details" class="details">
+        <div class="empty">
+          <p>Select a flow on the left to see its plain-English summary, APIs involved, related files, downstream flows, and agent cautions.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

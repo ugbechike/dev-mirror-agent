@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DevMirror — System Mirror</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1>DevMirror <span class="muted">·</span> System Mirror</h1>
+      <p class="subtitle" id="project-subtitle">Loading project…</p>
+    </div>
+    <div class="topbar-right">
+      <div class="legend" aria-label="Status legend">
+        <span class="dot dot-healthy"></span> Healthy
+        <span class="dot dot-warning"></span> Warning
+        <span class="dot dot-critical"></span> Critical
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="pane pane-modules" aria-label="Modules">
+      <header class="pane-header">
+        <h2>Modules</h2>
+        <span id="module-count" class="muted"></span>
+      </header>
+      <div id="module-list" class="module-list">
+        <div class="empty">Loading…</div>
+      </div>
+    </section>
+
+    <section class="pane pane-graph" aria-label="System flow">
+      <header class="pane-header">
+        <h2 id="graph-title">System Flow</h2>
+        <span class="muted" id="graph-hint">Modules and their dependencies</span>
+      </header>
+      <div id="graph" class="graph"></div>
+    </section>
+
+    <section class="pane pane-insight" aria-label="Insight">
+      <header class="pane-header">
+        <h2>Insight</h2>
+        <span class="muted">Click a module to inspect</span>
+      </header>
+      <div id="insight" class="insight">
+        <div class="empty">
+          <p>Select a module from the left to see related files, duplicates, couplings, risks, and refactor suggestions.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

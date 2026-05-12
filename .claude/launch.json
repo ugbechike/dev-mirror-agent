@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "visualize",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["dist/cli.js", "visualize", "--no-open", "--port", "3334"],
+      "port": 3334
+    },
+    {
+      "name": "flow",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["dist/cli.js", "flow", "--no-open", "--port", "3335"],
+      "port": 3335
+    }
+  ]
+}

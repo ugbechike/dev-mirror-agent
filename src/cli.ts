@@ -26,6 +26,8 @@ import { createNoteCommand } from './commands/note.js';
 import { createExportCommand } from './commands/export.js';
 import { createListSummariesCommand } from './commands/list-summaries.js';
 import { createDashboardCommand } from './commands/dashboard.js';
+import { createVisualizeCommand } from './commands/visualize.js';
+import { createFlowCommand } from './commands/flow.js';
 import { createUnsetCommand } from './commands/unset.js';
 import { createUninstallCommand } from './commands/uninstall.js';
 
@@ -66,5 +68,11 @@ program.addCommand(createExportCommand());
 
 // v0.5.0 commands
 program.addCommand(createDashboardCommand());
+
+// v0.5.8 commands
+program.addCommand(createVisualizeCommand());
+
+// v0.5.9 commands
+program.addCommand(createFlowCommand());
 
 program.parse(process.argv);
