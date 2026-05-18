@@ -13,7 +13,7 @@
     "PRIVACY.md"
   ],
   "scripts": {
-    "build": "tsc && npm run copy-static",
+    "build": "rm -rf dist && tsc && npm run copy-static",
     "copy-static": "mkdir -p dist/dashboard/static dist/visualize-ui/static dist/flow-ui/static && cp src/dashboard/static/* dist/dashboard/static/ && cp src/visualize-ui/static/* dist/visualize-ui/static/ && cp src/flow-ui/static/* dist/flow-ui/static/",
     "dev": "ts-node src/cli.ts",
     "test": "vitest run",

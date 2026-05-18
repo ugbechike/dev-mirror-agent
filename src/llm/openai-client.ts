@@ -19,6 +19,12 @@ import { getSetting } from '../db/settings-store.js';
  */
 export const DEFAULT_MODEL = 'gpt-4o-mini';
 
+export interface GenerateTextOptions {
+  model?: string;
+  maxTokens?: number;
+  temperature?: number;
+}
+
 /**
  * Gets the configured OpenAI model.
  *
@@ -81,14 +87,13 @@ const createClient = (): OpenAI => {
  * - Temperature set to 0.3 for consistent, focused output
  * - Throws on API errors with original error message
  */
-export const generateSummary = async (
+export const generateText = async (
   systemPrompt: string,
   userPrompt: string,
-  model?: string,
-  maxTokens?: number
+  options: GenerateTextOptions = {},
 ): Promise<string> => {
   const client = createClient();
-  const modelToUse = model || getModel();
+  const modelToUse = options.model || getModel();
 
   try {
     const response = await client.chat.completions.create({
@@ -97,8 +102,8 @@ export const generateSummary = async (
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt },
       ],
-      temperature: 0.3,
-      max_tokens: maxTokens ?? 1000,
+      temperature: options.temperature ?? 0.3,
+      max_tokens: options.maxTokens ?? 1000,
     });
 
     const content = response.choices[0]?.message?.content;
@@ -115,3 +120,15 @@ export const generateSummary = async (
     throw error;
   }
 };
+
+export const generateSummary = async (
+  systemPrompt: string,
+  userPrompt: string,
+  model?: string,
+  maxTokens?: number,
+): Promise<string> =>
+  generateText(systemPrompt, userPrompt, {
+    model,
+    maxTokens,
+    temperature: 0.3,
+  });

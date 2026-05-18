@@ -17,7 +17,8 @@
 import * as path from 'path';
 import type { ScannedFile } from '../project-scanner/scan-files.js';
 import type { Module, ModuleStatus, Risk } from './schema.js';
-import { resolveRelativeImport } from '../project-scanner/resolve-imports.js';
+import type { ImportResolverContext } from '../project-scanner/resolve-imports.js';
+import { resolveProjectImport } from '../project-scanner/resolve-imports.js';
 
 const SENSITIVE_KEYWORDS = [
   'auth',
@@ -47,19 +48,21 @@ const isSensitivePath = (relPath: string): string | null => {
   return null;
 };
 
-const buildFanInIndex = (files: ScannedFile[]): Map<string, Set<string>> => {
-  const lookup = new Set(files.map((f) => f.relPath));
+const buildFanInIndex = (
+  files: ScannedFile[],
+  resolver: ImportResolverContext,
+): Map<string, Set<string>> => {
   const fanIn = new Map<string, Set<string>>();
 
   for (const f of files) {
     for (const spec of f.imports) {
-      const resolved = resolveRelativeImport(f.relPath, spec, lookup);
-      if (!resolved) {
+      const resolution = resolveProjectImport(f.relPath, spec, resolver);
+      if (!resolution) {
         continue;
       }
-      const set = fanIn.get(resolved) || new Set<string>();
+      const set = fanIn.get(resolution.resolved) || new Set<string>();
       set.add(f.relPath);
-      fanIn.set(resolved, set);
+      fanIn.set(resolution.resolved, set);
     }
   }
 
@@ -90,10 +93,11 @@ export const detectRisks = (
   files: ScannedFile[],
   modules: Module[],
   fileToModule: Map<string, string>,
+  resolver: ImportResolverContext,
 ): Risk[] => {
   const out: Risk[] = [];
   const moduleMap = new Map(modules.map((m) => [m.id, m]));
-  const fanIn = buildFanInIndex(files);
+  const fanIn = buildFanInIndex(files, resolver);
 
   for (const file of files) {
     const moduleId = fileToModule.get(file.relPath) || null;
@@ -162,29 +166,18 @@ export const detectRisks = (
  * point at concrete files instead of fluffy advice.
  */
 export const buildRefactors = (
-  duplicateCount: number,
+  duplicateFiles: string[],
   risks: Risk[],
-  couplingCount: number,
 ): { id: string; title: string; detail: string; files: string[]; effort: 'small' | 'medium' | 'large' }[] => {
   const out: { id: string; title: string; detail: string; files: string[]; effort: 'small' | 'medium' | 'large' }[] = [];
 
-  if (duplicateCount > 0) {
+  if (duplicateFiles.length > 0) {
     out.push({
       id: 'refactor:dedupe',
       title: 'Centralize duplicated logic',
-      detail: `${duplicateCount} potential duplicate${duplicateCount === 1 ? '' : 's'} detected. Extract into shared utilities to prevent drift.`,
-      files: [],
-      effort: duplicateCount > 5 ? 'medium' : 'small',
-    });
-  }
-
-  if (couplingCount > 0) {
-    out.push({
-      id: 'refactor:decouple',
-      title: 'Reduce cross-module coupling',
-      detail: `${couplingCount} cross-feature dependency chain${couplingCount === 1 ? '' : 's'} detected. Move shared logic into Shared/ or define interfaces.`,
-      files: [],
-      effort: couplingCount > 4 ? 'large' : 'medium',
+      detail: `Validated overlapping implementations were found across modules. Extract a single shared implementation instead of maintaining parallel copies.`,
+      files: duplicateFiles,
+      effort: duplicateFiles.length > 4 ? 'medium' : 'small',
     });
   }
 

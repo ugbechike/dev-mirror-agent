@@ -16,10 +16,12 @@
 
 import { detectStack, detectProjectName } from '../project-scanner/detect-stack.js';
 import { scanProject } from '../project-scanner/scan-files.js';
+import { createImportResolver } from '../project-scanner/resolve-imports.js';
 import { detectModules, buildFileToModuleIndex } from './detect-modules.js';
 import { detectDuplicates } from './detect-duplicates.js';
 import { detectCoupling } from './detect-coupling.js';
 import { detectRisks, buildRefactors } from './detect-risks.js';
+import { enrichDuplicatesWithLlm } from './enrich-duplicates-with-llm.js';
 import {
   systemMirrorSchema,
   type Module,
@@ -81,25 +83,50 @@ const buildModuleNodes = (modules: Module[]): Node[] =>
 export interface BuildOptions {
   /** Project root. Defaults to process.cwd(). */
   root?: string;
+  /** Opt-in LLM refinement for duplicate insights. */
+  llmInsights?: boolean;
+  /** Optional model override for the LLM refinement pass. */
+  llmModel?: string;
+  /** Test seam for mocking LLM duplicate refinement. */
+  enrichDuplicates?: typeof enrichDuplicatesWithLlm;
 }
 
-export const buildSystemMirror = (options: BuildOptions = {}): SystemMirror => {
+export interface BuildSystemMirrorResult {
+  mirror: SystemMirror;
+  warnings: string[];
+}
+
+export const buildSystemMirror = async (options: BuildOptions = {}): Promise<BuildSystemMirrorResult> => {
   const root = options.root || process.cwd();
+  const warnings: string[] = [];
 
   const files = scanProject(root);
   const modules = detectModules(files);
   const fileToModule = buildFileToModuleIndex(modules);
+  const resolver = createImportResolver(root, files.map((file) => file.relPath));
 
-  const duplicates = detectDuplicates(files);
-  const { couplings, edges } = detectCoupling(files, modules, fileToModule);
-  const risks = detectRisks(files, modules, fileToModule);
+  let duplicates = detectDuplicates(files, fileToModule);
+  const { couplings, edges, threads } = detectCoupling(files, modules, fileToModule, resolver);
+  const risks = detectRisks(files, modules, fileToModule, resolver);
+  if (options.llmInsights) {
+    const enrich = options.enrichDuplicates || enrichDuplicatesWithLlm;
+    const enriched = await enrich(duplicates, {
+      filesByPath: new Map(files.map((file) => [file.relPath, file])),
+      model: options.llmModel,
+    });
+    duplicates = enriched.duplicates;
+    warnings.push(...enriched.warnings);
+  }
   const enrichedModules = applyRiskEscalation(modules, risks);
 
   const nodes = buildModuleNodes(enrichedModules);
-  const refactors = buildRefactors(duplicates.length, risks, couplings.length);
+  const refactors = buildRefactors(
+    Array.from(new Set(duplicates.flatMap((duplicate) => duplicate.files))).slice(0, 6),
+    risks,
+  );
 
   const payload: SystemMirror = {
-    schemaVersion: '0.5.8',
+    schemaVersion: '0.5.9',
     project: {
       name: detectProjectName(root),
       path: root,
@@ -110,11 +137,15 @@ export const buildSystemMirror = (options: BuildOptions = {}): SystemMirror => {
     modules: enrichedModules,
     nodes,
     edges,
+    threads,
     duplicates,
     couplings,
     risks,
     refactors,
   };
 
-  return systemMirrorSchema.parse(payload);
+  return {
+    mirror: systemMirrorSchema.parse(payload),
+    warnings,
+  };
 };

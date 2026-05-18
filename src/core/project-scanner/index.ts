@@ -16,4 +16,5 @@
 export { scanProject } from './scan-files.js';
 export type { ScannedFile } from './scan-files.js';
 export { detectStack, detectProjectName } from './detect-stack.js';
-export { resolveRelativeImport } from './resolve-imports.js';
+export { createImportResolver, resolveProjectImport, resolveRelativeImport } from './resolve-imports.js';
+export type { ImportResolution, ImportResolverContext } from './resolve-imports.js';

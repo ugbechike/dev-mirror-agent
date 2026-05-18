@@ -15,25 +15,22 @@
  */
 
 import type { ScannedFile } from '../project-scanner/scan-files.js';
-import type { Coupling, Edge, Module } from './schema.js';
-import { resolveRelativeImport } from '../project-scanner/resolve-imports.js';
-
-const fileLookup = (files: ScannedFile[]): Set<string> => {
-  return new Set(files.map((f) => f.relPath));
-};
+import type { Coupling, Edge, Module, Thread } from './schema.js';
+import type { ImportResolverContext } from '../project-scanner/resolve-imports.js';
+import { resolveProjectImport } from '../project-scanner/resolve-imports.js';
 
 interface EdgeAccumulator {
   pairs: Map<string, { from: string; to: string; count: number; examples: Set<string> }>;
-  fileEdges: Array<{ source: string; target: string }>;
+  threads: Thread[];
 }
 
 const accumulate = (
   files: ScannedFile[],
   fileToModule: Map<string, string>,
+  resolver: ImportResolverContext,
 ): EdgeAccumulator => {
-  const lookup = fileLookup(files);
   const pairs = new Map<string, { from: string; to: string; count: number; examples: Set<string> }>();
-  const fileEdges: Array<{ source: string; target: string }> = [];
+  const threadsById = new Map<string, Thread>();
 
   for (const file of files) {
     const from = fileToModule.get(file.relPath);
@@ -41,11 +38,11 @@ const accumulate = (
       continue;
     }
     for (const spec of file.imports) {
-      const resolved = resolveRelativeImport(file.relPath, spec, lookup);
-      if (!resolved) {
+      const resolution = resolveProjectImport(file.relPath, spec, resolver);
+      if (!resolution) {
         continue;
       }
-      const to = fileToModule.get(resolved);
+      const to = fileToModule.get(resolution.resolved);
       if (!to || to === from) {
         continue;
       }
@@ -57,13 +54,23 @@ const accumulate = (
       }
       entry.count += 1;
       if (entry.examples.size < 5) {
-        entry.examples.add(`${file.relPath} → ${resolved}`);
+        entry.examples.add(`${file.relPath} → ${resolution.resolved}`);
       }
-      fileEdges.push({ source: file.relPath, target: resolved });
+      const threadId = `thread:${file.relPath}->${resolution.resolved}`;
+      if (!threadsById.has(threadId)) {
+        threadsById.set(threadId, {
+          id: threadId,
+          sourceFile: file.relPath,
+          targetFile: resolution.resolved,
+          sourceModuleId: from,
+          targetModuleId: to,
+          via: resolution.via,
+        });
+      }
     }
   }
 
-  return { pairs, fileEdges };
+  return { pairs, threads: Array.from(threadsById.values()) };
 };
 
 const SHARED_MODULE_IDS = new Set(['shared', 'root']);
@@ -79,15 +86,17 @@ const isStructuralPair = (modules: Map<string, Module>, to: string): boolean => 
 export interface CouplingResult {
   couplings: Coupling[];
   edges: Edge[];
+  threads: Thread[];
 }
 
 export const detectCoupling = (
   files: ScannedFile[],
   modules: Module[],
   fileToModule: Map<string, string>,
+  resolver: ImportResolverContext,
 ): CouplingResult => {
   const moduleMap = new Map(modules.map((m) => [m.id, m]));
-  const { pairs } = accumulate(files, fileToModule);
+  const { pairs, threads } = accumulate(files, fileToModule, resolver);
 
   const couplings: Coupling[] = [];
   const edges: Edge[] = [];
@@ -121,6 +130,7 @@ export const detectCoupling = (
   // Stable order: heaviest coupling first
   couplings.sort((a, b) => b.importCount - a.importCount);
   edges.sort((a, b) => a.id.localeCompare(b.id));
+  threads.sort((a, b) => a.sourceFile.localeCompare(b.sourceFile) || a.targetFile.localeCompare(b.targetFile));
 
-  return { couplings, edges };
+  return { couplings, edges, threads };
 };

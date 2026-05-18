@@ -306,6 +306,42 @@ body {
   position: absolute; left: 0;
   color: var(--text-dim);
 }
+.thread-block {
+  margin-bottom: 12px;
+}
+.thread-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+.thread-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.thread-row {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.thread-path {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--text);
+  line-height: 1.45;
+  word-break: break-word;
+}
+.thread-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+.arrow {
+  color: var(--accent);
+  font-weight: 600;
+}
 
 .insight-card {
   background: var(--bg-soft);

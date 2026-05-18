@@ -65,11 +65,23 @@ export const edgeSchema = z.object({
 });
 export type Edge = z.infer<typeof edgeSchema>;
 
+export const threadSchema = z.object({
+  id: z.string(),
+  sourceFile: z.string(),
+  targetFile: z.string(),
+  sourceModuleId: z.string(),
+  targetModuleId: z.string(),
+  via: z.enum(['relative', 'alias']),
+});
+export type Thread = z.infer<typeof threadSchema>;
+
 export const duplicateSchema = z.object({
   id: z.string(),
   signature: z.string(),
   files: z.array(z.string()),
-  kind: z.enum(['filename', 'symbol', 'utility', 'pattern']),
+  kind: z.enum(['clone', 'near_clone']),
+  confidence: z.number().min(0).max(1),
+  basis: z.enum(['normalized-body-match', 'high-line-similarity']),
   explanation: z.string(),
   suggestion: z.string(),
 });
@@ -108,11 +120,12 @@ export const refactorSchema = z.object({
 export type Refactor = z.infer<typeof refactorSchema>;
 
 export const systemMirrorSchema = z.object({
-  schemaVersion: z.literal('0.5.8'),
+  schemaVersion: z.literal('0.5.9'),
   project: projectMetaSchema,
   modules: z.array(moduleSchema),
   nodes: z.array(nodeSchema),
   edges: z.array(edgeSchema),
+  threads: z.array(threadSchema),
   duplicates: z.array(duplicateSchema),
   couplings: z.array(couplingSchema),
   risks: z.array(riskSchema),

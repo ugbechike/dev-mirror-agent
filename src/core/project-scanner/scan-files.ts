@@ -64,6 +64,8 @@ export interface ScannedFile {
   imports: string[];
   /** Top-level exported symbol names — best-effort. */
   exports: string[];
+  /** Raw UTF-8 file contents when safely readable. */
+  content: string | null;
 }
 
 const toPosix = (p: string): string => p.split(path.sep).join('/');
@@ -167,6 +169,7 @@ const walk = (root: string, dir: string, out: ScannedFile[]): void => {
       lines,
       imports,
       exports,
+      content,
     });
   }
 };

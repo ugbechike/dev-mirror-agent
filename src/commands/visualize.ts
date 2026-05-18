@@ -73,7 +73,16 @@ export const createVisualizeCommand = (): Command => {
     .option('--no-open', "Don't auto-open browser")
     .option('--json', 'Print system-mirror.json to stdout instead of starting the server', false)
     .option('--root <path>', 'Project root to scan (default: current directory)')
-    .action(async (options: { port: string; open: boolean; json: boolean; root?: string }) => {
+    .option('--llm-insights', 'Use the configured BYOK OpenAI model to review borderline duplicate candidates', false)
+    .option('--llm-model <id>', 'Override the OpenAI model used for --llm-insights')
+    .action(async (options: {
+      port: string;
+      open: boolean;
+      json: boolean;
+      root?: string;
+      llmInsights?: boolean;
+      llmModel?: string;
+    }) => {
       const root = path.resolve(options.root || process.cwd());
       // In --json mode, banner output goes to stderr so stdout stays parseable.
       const log = options.json ? console.error : console.log;
@@ -82,8 +91,15 @@ export const createVisualizeCommand = (): Command => {
       log(`Scanning project: ${root}`);
 
       let mirror;
+      let warnings: string[] = [];
       try {
-        mirror = buildSystemMirror({ root });
+        const result = await buildSystemMirror({
+          root,
+          llmInsights: options.llmInsights,
+          llmModel: options.llmModel,
+        });
+        mirror = result.mirror;
+        warnings = result.warnings;
       } catch (err) {
         console.error(`\nError building system mirror: ${err instanceof Error ? err.message : String(err)}\n`);
         process.exit(1);
@@ -99,8 +115,18 @@ export const createVisualizeCommand = (): Command => {
       if (mirror.couplings.length > 0) {
         log(`  · ${mirror.couplings.length} cross-module coupling${mirror.couplings.length === 1 ? '' : 's'}`);
       }
+      if (mirror.threads.length > 0) {
+        log(`  · ${mirror.threads.length} concrete import thread${mirror.threads.length === 1 ? '' : 's'}`);
+      }
       if (mirror.risks.length > 0) {
         log(`  · ${mirror.risks.length} risk flag${mirror.risks.length === 1 ? '' : 's'}`);
+      }
+      if (options.llmInsights) {
+        log(`  · LLM duplicate review enabled${options.llmModel ? ` (${options.llmModel})` : ''}`);
+        log('  · BYOK cost depends on your model choice and prompt size. See https://openai.com/api/pricing and https://platform.openai.com/docs/pricing');
+      }
+      for (const warning of warnings) {
+        console.error(`  ⚠ ${warning}`);
       }
 
       if (options.json) {

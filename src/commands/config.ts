@@ -17,7 +17,7 @@
 
 import { Command } from 'commander';
 import { runMigrations } from '../db/migrations.js';
-import { getAllSettings, getOpenAiApiKey } from '../db/settings-store.js';
+import { deleteSetting, getAllSettings, getOpenAiApiKey, setSetting } from '../db/settings-store.js';
 import { getAllRepos } from '../db/repo-store.js';
 import { saveApiKey, removeStoredApiKey, clearGlobalConfig, getGlobalConfigDir } from '../db/credentials-store.js';
 import { settingKeySchema } from '../types/zod-schemas.js';
@@ -114,11 +114,15 @@ export const createConfigCommand = (): Command => {
         return;
       }
 
-      // For non-API-key settings, we would save to project database
-      // But currently we don't have a setSetting that works without openai_api_key
-      // Since settings table is being phased out for project-specific settings
+      if (key === 'model') {
+        setSetting('model', value.trim());
+        console.log(`\n✓ Default OpenAI model saved`);
+        console.log(`  Model: ${value.trim()}\n`);
+        return;
+      }
+
       console.error(`\nError: Setting "${key}" is not currently supported.`);
-      console.error('Only openai_api_key can be set via config command.\n');
+      console.error('Supported keys: openai_api_key, model\n');
       process.exit(1);
     });
 
@@ -128,11 +132,16 @@ export const createConfigCommand = (): Command => {
     .description('Remove a saved configuration value')
     .argument('<key>', 'Setting key (openai_api_key)')
     .action((key: string) => {
-      // Only openai_api_key is supported for now
-      if (key !== 'openai_api_key') {
+      if (key !== 'openai_api_key' && key !== 'model') {
         console.error(`\nError: Invalid setting key "${key}"`);
-        console.error('Only openai_api_key can be unset.\n');
+        console.error('Only openai_api_key and model can be unset.\n');
         process.exit(1);
+      }
+
+      if (key === 'model') {
+        deleteSetting('model');
+        console.log('\n✓ Saved default model removed\n');
+        return;
       }
 
       removeStoredApiKey();

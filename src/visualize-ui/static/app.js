@@ -294,6 +294,16 @@ const renderInsightForModule = (moduleId) => {
   const related = mirror.duplicates.filter((d) => d.files.some((f) => mod.files.includes(f)));
   const couplings = mirror.couplings.filter((c) => c.fromModule === moduleId || c.toModule === moduleId);
   const risks = mirror.risks.filter((r) => r.moduleId === moduleId);
+  const outboundThreads = sortThreadsForModule(
+    mirror.threads.filter((thread) => thread.sourceModuleId === moduleId && thread.targetModuleId !== moduleId),
+    moduleId,
+    'outbound',
+  );
+  const inboundThreads = sortThreadsForModule(
+    mirror.threads.filter((thread) => thread.targetModuleId === moduleId && thread.sourceModuleId !== moduleId),
+    moduleId,
+    'inbound',
+  );
   const filesShown = mod.files.slice(0, 12);
 
   const summary = `
@@ -326,6 +336,15 @@ const renderInsightForModule = (moduleId) => {
   const dupSection = related.length > 0
     ? `<div class="section"><h3>Duplicate logic detected</h3>${renderDuplicateCards(related)}</div>`
     : '';
+  const threadSection = outboundThreads.length > 0 || inboundThreads.length > 0
+    ? `
+      <div class="section">
+        <h3>Import threads</h3>
+        ${renderThreadSection('Imports from other modules', outboundThreads, 'outbound')}
+        ${renderThreadSection('Imported by other modules', inboundThreads, 'inbound')}
+      </div>
+    `
+    : '';
   const couplingSection = couplings.length > 0
     ? `<div class="section"><h3>Coupling</h3>${renderCouplingCards(couplings)}</div>`
     : '';
@@ -333,7 +352,7 @@ const renderInsightForModule = (moduleId) => {
     ? `<div class="section"><h3>Risks &amp; agent caution</h3>${renderRiskCards(risks)}</div>`
     : '';
 
-  $('insight').innerHTML = summary + filesSection + dupSection + couplingSection + riskSection;
+  $('insight').innerHTML = summary + filesSection + dupSection + threadSection + couplingSection + riskSection;
 };
 
 const renderDuplicates = (dupes) => {
@@ -353,9 +372,10 @@ const renderDuplicateCards = (dupes) =>
         <div class="insight-card warning">
           <div class="title">
             <span>${escapeHtml(d.signature)}</span>
-            <span class="badge warning">${escapeHtml(d.kind)}</span>
+            <span class="badge warning">${escapeHtml(d.kind.replace('_', ' '))}</span>
           </div>
           <div class="body">${escapeHtml(d.explanation)}</div>
+          <div class="body"><strong>Evidence:</strong> ${escapeHtml(d.basis)} · ${Math.round(d.confidence * 100)}% confidence</div>
           <div class="examples">
             ${d.files.slice(0, 4).map((f) => `<div>${escapeHtml(f)}</div>`).join('')}
             ${d.files.length > 4 ? `<div class="muted">+${d.files.length - 4} more</div>` : ''}
@@ -394,6 +414,58 @@ const renderCouplingCards = (couplings) =>
       `;
     })
     .join('');
+
+const sortThreadsForModule = (threads, moduleId, direction) => {
+  const stats = new Map();
+  for (const thread of threads) {
+    const counterpartModuleId = direction === 'outbound' ? thread.targetModuleId : thread.sourceModuleId;
+    const counterpartFile = direction === 'outbound' ? thread.targetFile : thread.sourceFile;
+    const entry = stats.get(counterpartModuleId) || { count: 0, files: new Set() };
+    entry.count += 1;
+    entry.files.add(counterpartFile);
+    stats.set(counterpartModuleId, entry);
+  }
+
+  return [...threads].sort((a, b) => {
+    const aCounterpart = direction === 'outbound' ? a.targetModuleId : a.sourceModuleId;
+    const bCounterpart = direction === 'outbound' ? b.targetModuleId : b.sourceModuleId;
+    const aStats = stats.get(aCounterpart);
+    const bStats = stats.get(bCounterpart);
+    const countDiff = (bStats?.count || 0) - (aStats?.count || 0);
+    if (countDiff !== 0) return countDiff;
+    const distinctDiff = (bStats?.files.size || 0) - (aStats?.files.size || 0);
+    if (distinctDiff !== 0) return distinctDiff;
+    const aLabel = direction === 'outbound' ? `${a.sourceFile} -> ${a.targetFile}` : `${a.sourceFile} -> ${a.targetFile}`;
+    const bLabel = direction === 'outbound' ? `${b.sourceFile} -> ${b.targetFile}` : `${b.sourceFile} -> ${b.targetFile}`;
+    return aLabel.localeCompare(bLabel);
+  });
+};
+
+const renderThreadSection = (title, threads, direction) => {
+  if (threads.length === 0) {
+    return '';
+  }
+
+  return `
+    <div class="thread-block">
+      <div class="thread-title">${escapeHtml(title)}</div>
+      <div class="thread-list">
+        ${threads
+          .map((thread) => {
+            const counterpartModuleId = direction === 'outbound' ? thread.targetModuleId : thread.sourceModuleId;
+            const counterpartName = state.mirror.modules.find((mod) => mod.id === counterpartModuleId)?.name || counterpartModuleId;
+            return `
+              <div class="thread-row">
+                <div class="thread-path">${escapeHtml(thread.sourceFile)} <span class="arrow">→</span> ${escapeHtml(thread.targetFile)}</div>
+                <div class="thread-meta">${escapeHtml(counterpartName)} · ${escapeHtml(thread.via)}</div>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    </div>
+  `;
+};
 
 const renderRiskCards = (risks) =>
   risks
